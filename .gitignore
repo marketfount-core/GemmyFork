@@ -1,0 +1,30 @@
+# Environment variables
+# Per the blueprint, .env files must be ignored 
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+env/
+*.egg-info/
+build/
+dist/
+
+# Node.js
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Tauri
+/client/src-tauri/target/
+/client/dist/
+
+# OS-specific
+.DS_Store
+Thumbs.db
