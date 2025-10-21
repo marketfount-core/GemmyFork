@@ -1,0 +1,27 @@
+version: '3.8'
+
+services:
+  # PostgreSQL Database
+  db:
+    image: postgres:16-alpine # Use a modern, lightweight Postgres image
+    container_name: marketfount_db
+    environment:
+      # These MUST match the .env file
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: marketfount
+    ports:
+      - "5432:5432" # Connects your PC's localhost:5432 to the container
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  # Redis Broker (for Celery)
+  redis:
+    image: redis:7-alpine # Use a modern, lightweight Redis image
+    container_name: marketfount_redis
+    ports:
+      - "6379:6379" # Connects your PC's localhost:6379 to the container
+
+volumes:
+  # This volume persists our database data even if the container stops
+  postgres_data:

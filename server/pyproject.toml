@@ -12,12 +12,15 @@ dependencies = [
     "uvicorn[standard] (>=0.38.0,<0.39.0)",
     "sqlalchemy (>=2.0.44,<3.0.0)",
     "alembic (>=1.17.0,<2.0.0)",
-    "psycopg (>=3.2.11,<4.0.0)",
-    "passlib[bcrypt] (>=1.7.4,<2.0.0)",
+    "psycopg[binary] (>=3.2.11,<4.0.0)",
     "python-jose[cryptography] (>=3.5.0,<4.0.0)",
     "celery (>=5.5.3,<6.0.0)",
     "redis (>=6.4.0,<7.0.0)",
-    "python-dotenv (>=1.1.1,<2.0.0)"
+    "python-dotenv (>=1.1.1,<2.0.0)",
+    "pydantic-settings (>=2.11.0,<3.0.0)",
+    "pydantic[email] (>=2.12.3,<3.0.0)",
+    "passlib (>=1.7.4,<2.0.0)",
+    "bcrypt (==4.0.1)"
 ]
 
 
