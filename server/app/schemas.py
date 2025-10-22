@@ -1,5 +1,6 @@
 import uuid
 from pydantic import BaseModel, EmailStr
+from typing import Any
 from datetime import datetime
 
 # --- User Schemas ---
@@ -26,3 +27,35 @@ class UserOut(UserBase):
     # even if it's not a dict (e.g., an ORM model)
     class Config:
         from_attributes = True
+
+# --- Login Schemas ---
+
+class UserLogin(BaseModel):
+    """Schema for user login input."""
+    email: EmailStr  # Pydantic validates this is a valid email format
+    password: str
+
+class Token(BaseModel):
+    """Schema for the authentication token response."""
+    access_token: str
+    refresh_token: str
+    token_type: str = "bearer"
+
+class TokenData(BaseModel):
+    """
+    Schema for the data encoded inside a JWT.
+    'sub' (subject) is the standard claim for the user's ID.
+    """
+    sub: str | None = None
+
+# --- Refresh Token Schema ---
+class RefreshTokenRequest(BaseModel):
+    """Schema for the refresh token request body."""
+    refresh_token: str
+
+# --- Job Status Schema ---
+
+class JobStatusResponse(BaseModel):
+    job_id: str
+    status: str
+    result: Any | None = None # 'Any' allows this to hold any data type

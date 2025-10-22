@@ -1,3 +1,4 @@
+# server/app/security.py
 from passlib.context import CryptContext
 from jose import JWTError, jwt
 from datetime import datetime, timedelta, timezone
@@ -5,7 +6,7 @@ from .config import settings
 
 # 1. Password Hashing
 # -------------------
-# Use bcrypt, as specified in our poetry.lock [cite: 3]
+# Pin bcrypt version as per developer note 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
@@ -18,6 +19,8 @@ def get_password_hash(password: str) -> str:
 
 
 # 2. JWT Creation & Decoding
+# --------------------------
+
 def create_access_token(data: dict) -> str:
     """Creates a new, short-lived access token."""
     to_encode = data.copy()
@@ -27,7 +30,12 @@ def create_access_token(data: dict) -> str:
     # Add a 'type' claim for security
     to_encode.update({"type": "access"})
 
-    encoded_jwt = jwt.encode(to_encode, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
+    # Use the ACCESS token secret key
+    encoded_jwt = jwt.encode(
+        to_encode, 
+        settings.JWT_SECRET_KEY,  # <--- CORRECTED
+        algorithm=settings.ALGORITHM
+    )
     return encoded_jwt
 
 def create_refresh_token(data: dict) -> str:
@@ -39,16 +47,51 @@ def create_refresh_token(data: dict) -> str:
     # Add a 'type' claim for security
     to_encode.update({"type": "refresh"})
 
-    encoded_jwt = jwt.encode(to_encode, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
+    # Use the REFRESH token secret key
+    encoded_jwt = jwt.encode(
+        to_encode, 
+        settings.JWT_REFRESH_SECRET_KEY, # <--- CORRECTED
+        algorithm=settings.ALGORITHM
+    )
     return encoded_jwt
 
-def decode_token(token: str) -> dict | None:
+def decode_access_token(token: str) -> dict | None:
     """
-    Decodes a token. Returns the payload if valid, None if invalid.
+    Decodes an access token. Returns the payload if valid, None if invalid.
     """
     try:
-        payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
-        return payload
+        # Use the ACCESS token secret key
+        payload = jwt.decode(
+            token, 
+            settings.JWT_SECRET_KEY, # <--- CORRECTED
+            algorithms=[settings.ALGORITHM]
+        )
+        
+        # Verify the 'type' claim
+        if payload.get("type") == "access":
+            return payload
+        return None # Invalid token type
+        
     except JWTError:
         # This catches expired tokens, invalid signatures, etc.
+        return None
+
+def decode_refresh_token(token: str) -> dict | None:
+    """
+    Decodes a refresh token. Returns the payload if valid, None if invalid.
+    """
+    try:
+        # Use the REFRESH token secret key
+        payload = jwt.decode(
+            token, 
+            settings.JWT_REFRESH_SECRET_KEY, # <--- CORRECTED
+            algorithms=[settings.ALGORITHM]
+        )
+        
+        # Verify the 'type' claim
+        if payload.get("type") == "refresh":
+            return payload
+        return None # Invalid token type
+
+    except JWTError:
         return None
