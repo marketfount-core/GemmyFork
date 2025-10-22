@@ -1,14 +1,16 @@
 from fastapi import FastAPI, Depends, HTTPException, status
 from sqlalchemy.orm import Session
-from . import crud, schemas, models, security
+from . import crud, schemas, models, security, services
 from .database import engine, get_db
 from .redis_client import add_to_deny_list, is_in_deny_list
 from datetime import timedelta
 from .config import settings
-from .tasks import simple_test_task # <-- Import test task
+from .tasks import simple_test_task, run_lead_profiler_task # <-- Import test task
 from pydantic import BaseModel # <-- Import BaseModel for our response
 from .celery_app import celery as celery_app # <-- Import the Celery app instance
 from celery.result import AsyncResult # <-- Import Celery's result checker
+from .dependencies import get_current_user
+from .services import InsufficientCreditsError # <-- Import our custom exception
 
 # Initialize the FastAPI app
 app = FastAPI(
@@ -72,7 +74,6 @@ def login_for_access_token(
     )
 
 # --- REFRESH ENDPOINT ---
-
 @app.post("/refresh", response_model=schemas.Token)
 async def refresh_access_token(
     request: schemas.RefreshTokenRequest,
@@ -129,20 +130,9 @@ async def refresh_access_token(
         refresh_token=new_refresh_token
     )
 
-# --- NEW SCHEMAS FOR TASKS ---
-
-class TaskRequest(BaseModel):
-    x: int
-    y: int
-
-class TaskResponse(BaseModel):
-    job_id: str
-    status: str
-
 # --- TEST TASK ENDPOINT ---
-
-@app.post("/test-task", response_model=TaskResponse, status_code=202)
-def run_test_task(request: TaskRequest):
+@app.post("/test-task", response_model=schemas.TaskResponse, status_code=202)
+def run_test_task(request: schemas.TaskRequest):
     """
     Enqueues a simple test task.
     Does not wait for the task to finish.
@@ -151,10 +141,9 @@ def run_test_task(request: TaskRequest):
     task = simple_test_task.delay(request.x, request.y)
     
     # Return the job_id to the client 
-    return TaskResponse(job_id=task.id, status="Queued")
+    return schemas.TaskResponse(job_id=task.id, status="Queued")
 
 # --- JOB STATUS ENDPOINT ---
-
 @app.get("/api/job/status/{job_id}", response_model=schemas.JobStatusResponse)
 def get_job_status(job_id: str):
     """
@@ -178,3 +167,82 @@ def get_job_status(job_id: str):
         status=status,
         result=result
     )
+
+# --- ADMIN CREDITS ENDPOINT ---
+
+@app.post("/admin/add-credits", response_model=schemas.AdminCreditResponse)
+def add_credits_to_user(
+    request: schemas.AdminCreditRequest,
+    db: Session = Depends(get_db)
+):
+    """
+    (DEV ONLY) Adds credits to a user's available balance.
+    """
+    user = crud.get_user_by_email(db, email=request.email)
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="User not found"
+        )
+    
+    user.silver_credits_available += request.amount
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+    
+    return schemas.AdminCreditResponse(
+        email=user.email,
+        new_available_balance=user.silver_credits_available
+    )
+
+# --- LEAD PROFILER ENDPOINT ---
+@app.post("/apps/lead-profiler/run", response_model=schemas.TaskResponse, status_code=202)
+def run_lead_profiler(
+    request: schemas.LeadProfilerRequest,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user)
+):
+    """
+    Runs the Lead Profiler app.
+    1. Authenticates the user.
+    2. Atomically reserves credits.
+    3. Enqueues the job.
+    4. Returns a job_id.
+    """
+    
+    # 1. Find the App to get its cost
+    app = db.query(models.App).filter(models.App.name == "Lead Profiler").one_or_none()
+    if not app:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Lead Profiler app not found."
+        )
+
+    # 2. Atomically reserve credits
+    try:
+        cost = services.reserve_credits(
+            db=db, 
+            user_id=current_user.id, 
+            app_id=app.id
+        )
+    except InsufficientCreditsError as e:
+        raise HTTPException(
+            status_code=status.HTTP_402_PAYMENT_REQUIRED,
+            detail=str(e)
+        )
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"An error occurred while reserving credits: {e}"
+        )
+
+    # 3. Enqueue the task
+    task = run_lead_profiler_task.delay(
+        user_id_str=str(current_user.id),
+        lead_full_name=request.lead_full_name,
+        company=request.company,
+        cost=cost
+    )
+    
+    # 4. Return the job_id
+    return schemas.TaskResponse(job_id=task.id, status="Queued")

@@ -3,6 +3,16 @@ from pydantic import BaseModel, EmailStr
 from typing import Any
 from datetime import datetime
 
+# --- ADMIN CREDIT SCHEMAS ---
+
+class AdminCreditRequest(BaseModel):
+    email: EmailStr
+    amount: int
+
+class AdminCreditResponse(BaseModel):
+    email: EmailStr
+    new_available_balance: int
+
 # --- User Schemas ---
 
 # Base properties for a user (shared)
@@ -54,8 +64,22 @@ class RefreshTokenRequest(BaseModel):
     refresh_token: str
 
 # --- Job Status Schema ---
-
 class JobStatusResponse(BaseModel):
     job_id: str
     status: str
     result: Any | None = None # 'Any' allows this to hold any data type
+
+# --- LEAD PROFILER Schema ---
+class LeadProfilerRequest(BaseModel):
+    """Schema for the Lead Profiler app input."""
+    lead_full_name: str
+    company: str
+
+# --- TASK SCHEMAS ---
+class TaskRequest(BaseModel):
+    x: int
+    y: int
+
+class TaskResponse(BaseModel):
+    job_id: str
+    status: str

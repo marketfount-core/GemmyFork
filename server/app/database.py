@@ -1,9 +1,10 @@
+# server/app/database.py
 from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker, session
+from sqlalchemy.orm import sessionmaker, Session
 from .config import settings
+from contextlib import contextmanager
 
-# Create the SQLAlchemy engine using our DATABASE_URL
-# We add "pool_pre_ping=True" to check connections before use
+# Create the SQLAlchemy engine using DATABASE_URL
 engine = create_engine(
     settings.DATABASE_URL, pool_pre_ping=True
 )
@@ -14,12 +15,28 @@ SessionLocal = sessionmaker(
 )
 
 # Dependency to get a DB session
-def get_db():
+def get_db() -> Session:
     """
     FastAPI dependency to get a database session per request.
     """
     db = SessionLocal()
     try:
         yield db
+    finally:
+        db.close()
+
+# --- CELERY SESSION FUNCTION ---
+@contextmanager
+def get_db_session() -> Session:
+    """
+    Provides a standalone database session for Celery workers.
+    """
+    db = SessionLocal()
+    try:
+        yield db
+        db.commit() # Commit changes if the session yields successfully
+    except Exception:
+        db.rollback() # Rollback on error
+        raise
     finally:
         db.close()

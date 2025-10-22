@@ -1,5 +1,6 @@
 from sqlalchemy.orm import Session
 from . import models, schemas, security
+from .models import App, UserAppEntitlement
 import uuid
 
 def get_user_by_email(db: Session, email: str) -> models.User | None:
@@ -11,6 +12,7 @@ def get_user_by_email(db: Session, email: str) -> models.User | None:
 def create_user(db: Session, user: schemas.UserCreate) -> models.User:
     """
     Creates a new user in the database.
+    Also grants entitlement to the default 'Lead Profiler' app.
     """
     # Hash the password before storing it
     hashed_password = security.get_password_hash(user.password)
@@ -30,7 +32,6 @@ def create_user(db: Session, user: schemas.UserCreate) -> models.User:
     db.add(db_user)
     db.commit()
     db.refresh(db_user)
-    return db_user
 
 # --- Find a User by their ID --- 
 def get_user_by_id(db: Session, user_id: str) -> models.User | None:
@@ -45,3 +46,30 @@ def get_user_by_id(db: Session, user_id: str) -> models.User | None:
     except ValueError:
         # Handle cases where the string is not a valid UUID
         return None
+
+# --- Grant default app entitlement ---
+    try:
+        # Find the Lead Profiler app
+        lead_profiler_app = db.query(App).filter(App.name == "Lead Profiler").one_or_none()
+        
+        if lead_profiler_app:
+            # Create the entitlement
+            new_entitlement = UserAppEntitlement(
+                user_id=db_user.id,
+                app_id=lead_profiler_app.id
+            )
+            db.add(new_entitlement)
+            db.commit()
+            print(f"Successfully granted 'Lead Profiler' entitlement to new user {db_user.email}")
+        else:
+            # This is a server-level warning if the app wasn't seeded
+            print("WARNING: 'Lead Profiler' app not found. Could not grant entitlement.")
+            
+    except Exception as e:
+        # We don't want to fail the user creation if this part fails,
+        # so we just log the error.
+        print(f"ERROR: Could not grant 'Lead Profiler' entitlement: {e}")
+        # Rollback the entitlement attempt, but the user is already created.
+        db.rollback()
+    
+    return db_user
