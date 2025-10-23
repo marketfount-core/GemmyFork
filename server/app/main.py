@@ -11,6 +11,7 @@ from .celery_app import celery as celery_app # <-- Import the Celery app instanc
 from celery.result import AsyncResult # <-- Import Celery's result checker
 from .dependencies import get_current_user
 from .services import InsufficientCreditsError # <-- Import our custom exception
+from fastapi.middleware.cors import CORSMiddleware
 
 # Initialize the FastAPI app
 app = FastAPI(
@@ -19,9 +20,23 @@ app = FastAPI(
     version="1.0.0"
 )
 
+# Define the origins that are allowed to make requests
+origins = [
+    "http://localhost:5173",  # The default Vite dev server
+]
+
+# Add the CORSMiddleware
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=origins,
+    allow_credentials=True,
+    allow_methods=["*"],  # Allow all methods
+    allow_headers=["*"],  # Allow all headers
+)
+
 # --- REGISTER ENDPOINT ---
 
-@app.post("/users/register", response_model=schemas.UserOut, status_code=status.HTTP_201_CREATED)
+@app.post("/users/register", response_model=schemas.UserOut, status_code=status.HTTP_201_CREATED, tags=["Auth"])
 def register_user(user: schemas.UserCreate, db: Session = Depends(get_db)):
     """
     Registers a new user.
@@ -42,7 +57,7 @@ def register_user(user: schemas.UserCreate, db: Session = Depends(get_db)):
 
 # --- LOGIN ENDPOINT ---
 
-@app.post("/login", response_model=schemas.Token)
+@app.post("/login", response_model=schemas.Token, tags=["Auth"])
 def login_for_access_token(
     form_data: schemas.UserLogin, 
     db: Session = Depends(get_db)
@@ -74,7 +89,7 @@ def login_for_access_token(
     )
 
 # --- REFRESH ENDPOINT ---
-@app.post("/refresh", response_model=schemas.Token)
+@app.post("/refresh", response_model=schemas.Token, tags=["Auth"])
 async def refresh_access_token(
     request: schemas.RefreshTokenRequest,
     db: Session = Depends(get_db)

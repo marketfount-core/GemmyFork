@@ -1,6 +1,26 @@
-// Prevents additional console window on Windows in release, DO NOT REMOVE!!
-#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+// client/src-tauri/src/main.rs
+#![cfg_attr(
+  all(not(debug_assertions), target_os = "windows"),
+  windows_subsystem = "windows"
+)]
+
+mod migrations;
+
+// Add the 'use' statements for the plugins
+use tauri_plugin_store::Builder as StoreBuilder;
+use tauri_plugin_sql::Builder as SqlBuilder;
 
 fn main() {
-  app_lib::run();
+  tauri::Builder::default()
+    .plugin(StoreBuilder::default().build()) // Use the imported builder
+    .plugin(
+      SqlBuilder::default()
+        // Call our migrations function
+        .add_migrations("sqlite:marketfount.db", migrations::get_migrations())
+        .build()
+    )
+    .plugin(tauri_plugin_fs::init())
+    
+    .run(tauri::generate_context!())
+    .expect("error while running tauri application");
 }

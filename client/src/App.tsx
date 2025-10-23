@@ -1,35 +1,39 @@
-import { useState } from 'react'
-import reactLogo from './assets/react.svg'
-import viteLogo from '/vite.svg'
-import './App.css'
+import { useEffect } from 'react';
+import { useAuth } from './contexts/AuthContext';
+import { LoginForm } from './components/Login';
+import { hubService } from './services/HubService';
 
 function App() {
-  const [count, setCount] = useState(0)
+  const { isAuthenticated, isLoading, logout, accessToken } = useAuth();
+
+  // --- useEffect HOOK ---
+  useEffect(() => {
+    if (isAuthenticated) {
+      // Once the user is logged in, initialize the local Hubs system.
+      hubService.initialize();
+    }
+  }, [isAuthenticated]); // Run this when isAuthenticated changes
+
+  if (isLoading) {
+    return <div>Loading session...</div>;
+  }
 
   return (
-    <>
-      <div>
-        <a href="https://vite.dev" target="_blank">
-          <img src={viteLogo} className="logo" alt="Vite logo" />
-        </a>
-        <a href="https://react.dev" target="_blank">
-          <img src={reactLogo} className="logo react" alt="React logo" />
-        </a>
-      </div>
-      <h1>Vite + React</h1>
-      <div className="card">
-        <button onClick={() => setCount((count) => count + 1)}>
-          count is {count}
-        </button>
-        <p>
-          Edit <code>src/App.tsx</code> and save to test HMR
-        </p>
-      </div>
-      <p className="read-the-docs">
-        Click on the Vite and React logos to learn more
-      </p>
-    </>
-  )
+    <div className="container">
+      {isAuthenticated ? (
+        <div>
+          <h1>Welcome!</h1>
+          <p>You are logged in.</p>
+          <button onClick={() => logout()}>Logout</button>
+          <pre style={{ fontSize: '10px', wordBreak: 'break-all' }}>
+            Access Token (in memory): {accessToken}
+          </pre>
+        </div>
+      ) : (
+        <LoginForm />
+      )}
+    </div>
+  );
 }
 
-export default App
+export default App;
