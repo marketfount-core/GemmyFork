@@ -1,6 +1,7 @@
 from sqlalchemy.orm import Session
 from . import models, schemas, security
 from .models import App, UserAppEntitlement
+from typing import List
 import uuid
 
 def get_user_by_email(db: Session, email: str) -> models.User | None:
@@ -33,21 +34,7 @@ def create_user(db: Session, user: schemas.UserCreate) -> models.User:
     db.commit()
     db.refresh(db_user)
 
-# --- Find a User by their ID --- 
-def get_user_by_id(db: Session, user_id: str) -> models.User | None:
-    """
-    Fetches a single user by their ID.
-    The ID is expected as a string and will be converted to UUID.
-    """
-    try:
-        # Convert string ID to UUID object for querying
-        user_uuid = uuid.UUID(user_id) 
-        return db.query(models.User).filter(models.User.id == user_uuid).first()
-    except ValueError:
-        # Handle cases where the string is not a valid UUID
-        return None
-
-# --- Grant default app entitlement ---
+    # --- Grant default app entitlement ---
     try:
         # Find the Lead Profiler app
         lead_profiler_app = db.query(App).filter(App.name == "Lead Profiler").one_or_none()
@@ -71,5 +58,38 @@ def get_user_by_id(db: Session, user_id: str) -> models.User | None:
         print(f"ERROR: Could not grant 'Lead Profiler' entitlement: {e}")
         # Rollback the entitlement attempt, but the user is already created.
         db.rollback()
-    
     return db_user
+
+# --- Find a User by their ID --- 
+def get_user_by_id(db: Session, user_id: str) -> models.User | None:
+    """
+    Fetches a single user by their ID.
+    The ID is expected as a string and will be converted to UUID.
+    """
+    try:
+        # Convert string ID to UUID object for querying
+        user_uuid = uuid.UUID(user_id) 
+        return db.query(models.User).filter(models.User.id == user_uuid).first()
+    except ValueError:
+        # Handle cases where the string is not a valid UUID
+        return None
+
+# --- USER APP ENTITLEMENT FUNCTIONS ---
+def get_all_apps(db: Session) -> List[models.App]:
+    """
+    Fetches all apps from the database.
+    """
+    return db.query(models.App).all()
+
+def get_user_entitlements(db: Session, user_id: uuid.UUID) -> List[uuid.UUID]:
+    """
+    Fetches a list of app_ids that the user is entitled to.
+    """
+    # Query for the app_id column from the entitlements table
+    entitlement_rows = db.query(models.UserAppEntitlement.app_id).filter(
+        models.UserAppEntitlement.user_id == user_id
+    ).all()
+    
+    # The query returns a list of tuples, e.g., [(uuid1,), (uuid2,)]
+    # We flatten this into a simple list: [uuid1, uuid2]
+    return [entitlement[0] for entitlement in entitlement_rows]

@@ -169,7 +169,6 @@ def get_job_status(job_id: str):
     )
 
 # --- ADMIN CREDITS ENDPOINT ---
-
 @app.post("/admin/add-credits", response_model=schemas.AdminCreditResponse)
 def add_credits_to_user(
     request: schemas.AdminCreditRequest,
@@ -246,3 +245,26 @@ def run_lead_profiler(
     
     # 4. Return the job_id
     return schemas.TaskResponse(job_id=task.id, status="Queued")
+
+# --- MARKETPLACE ENDPOINT ---
+@app.get("/apps/MarketPlace", response_model=schemas.MarketPlaceResponse)
+def get_marketplace(
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user)
+):
+    """
+    Fetches the list of all available apps and the user's
+    personal app entitlements.
+    """
+    
+    # 1. Fetch all apps from the database
+    all_apps = crud.get_all_apps(db)
+    
+    # 2. Fetch the current user's entitlements
+    entitlements = crud.get_user_entitlements(db, user_id=current_user.id)
+    
+    # 3. Return them in the response model
+    return schemas.MarketPlaceResponse(
+        all_apps=all_apps,
+        user_entitlements=entitlements
+    )

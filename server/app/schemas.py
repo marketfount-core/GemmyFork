@@ -1,6 +1,6 @@
 import uuid
-from pydantic import BaseModel, EmailStr
-from typing import Any
+from pydantic import BaseModel, EmailStr, ConfigDict
+from typing import Any, List
 from datetime import datetime
 
 # --- ADMIN CREDIT SCHEMAS ---
@@ -83,3 +83,26 @@ class TaskRequest(BaseModel):
 class TaskResponse(BaseModel):
     job_id: str
     status: str
+
+# --- MARKETPLACE SCHEMA ---
+class AppDetails(BaseModel):
+    """
+    Public-facing details for an app in the MarketPlace.
+    Based on blueprint section 5.1
+    """
+    id: uuid.UUID
+    name: str
+    description: str
+    silver_credits_per_run: int
+    version: str
+    min_client_version: str
+    
+    # Use Pydantic v2's syntax to load from our ORM model
+    model_config = ConfigDict(from_attributes=True)
+
+class MarketPlaceResponse(BaseModel):
+    """
+    The complete response for the /apps/MarketPlace endpoint.
+    """
+    all_apps: List[AppDetails]
+    user_entitlements: List[uuid.UUID]
