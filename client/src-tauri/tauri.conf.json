@@ -37,6 +37,7 @@
   "plugins": {
     "sql": {
       "preload": ["sqlite:marketfount.db"]
-    }
+    },
+    "keyring": {}
   }
 }

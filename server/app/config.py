@@ -1,12 +1,18 @@
-# server/app/config.py
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
-    # Load the .env file using Pydantic v2's model_config
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding='utf-8')
+    # Load the .env file and IGNORE any extra "ghost" variables
+    model_config = SettingsConfigDict(
+        env_file=".env", 
+        env_file_encoding='utf-8', 
+        extra='ignore'
+    )
 
     # === Database settings ===
     DATABASE_URL: str
+
+    # === Redis settings ===
+    REDIS_URL: str 
 
     # === JWT settings ===
     
@@ -19,7 +25,7 @@ class Settings(BaseSettings):
     # Algorithm to use for signing
     ALGORITHM: str
     
-    # Token lifespans, as specified in the blueprint [cite: 57, 58]
+    # Token lifespans, as specified in the blueprint
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 15
     REFRESH_TOKEN_EXPIRE_DAYS: int = 30
 

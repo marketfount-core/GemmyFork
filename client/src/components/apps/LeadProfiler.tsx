@@ -8,9 +8,7 @@ import { Label } from '@/components/ui/label';
 import { useSaveData } from '@/contexts/SaveDataContext';
 
 // We need a way to tell App.tsx to change views. We'll pass setActiveView as a prop.
-interface LeadProfilerProps {
-  setActiveView: (view: 'profiler' | 'hubs') => void;
-}
+interface LeadProfilerProps { setActiveView: (view: 'hubs') => void; }
 
 // --- Update component signature ---
 export function LeadProfiler({ setActiveView }: LeadProfilerProps) {

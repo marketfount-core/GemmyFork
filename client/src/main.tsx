@@ -4,13 +4,16 @@ import './index.css'
 import App from './App.tsx'
 import { AuthProvider } from './contexts/AuthContext'
 import { SaveDataProvider } from './contexts/SaveDataContext';
+import { MarketPlaceProvider } from './contexts/MarketPlaceContext';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
       <AuthProvider>
-        <SaveDataProvider>
-          <App />
-        </SaveDataProvider>
+        <MarketPlaceProvider>
+          <SaveDataProvider>
+            <App />
+          </SaveDataProvider>
+        </MarketPlaceProvider>
       </AuthProvider>
   </StrictMode>,
 )

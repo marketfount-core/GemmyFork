@@ -1,6 +1,6 @@
-import { createContext, useContext, useState, useEffect, } from 'react';
+import { createContext, useContext, useState, useEffect } from 'react';
 import type { ReactNode } from 'react';
-import { Store } from '@tauri-apps/plugin-store';
+import { setPassword, getPassword, deletePassword } from 'tauri-plugin-keyring-api';
 // Import from the specific generated folders
 import { OpenAPI } from '../api-client/core/OpenAPI';
 import { AuthService } from '../api-client/services/AuthService';
@@ -10,9 +10,10 @@ import type { UserLogin } from '../api-client/models/UserLogin';
 // Tell the API client where our backend is
 OpenAPI.BASE = 'http://127.0.0.1:8000';
 
-// 1. Setup our secure store
-// This file will be saved in the app's private data dir
-let sessionStore: Store | null = null; // Declare but don't initialize yet
+// 1. Setup our secure store constants
+const KEYRING_SERVICE = 'MarketFount Dynamics';
+const REFRESH_TOKEN_ACCOUNT = 'refresh_token'; // This is our key
+
 // 2. Define the shape of our context
 interface AuthContextType {
   accessToken: string | null;
@@ -33,9 +34,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const tryRefreshSession = async () => {
       try {
-        sessionStore = await Store.load('.session');
-        // Check the secure store for a refresh token
-        const storedRefreshToken = await sessionStore.get<string>('refresh_token');
+        // Check the secure keyring for a refresh token
+        const storedRefreshToken = await getPassword(
+          KEYRING_SERVICE,
+          REFRESH_TOKEN_ACCOUNT,
+        );
 
         if (!storedRefreshToken) {
           throw new Error('No refresh token found');
@@ -52,23 +55,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         OpenAPI.TOKEN = response.access_token; // Set for all future API calls
 
         // Store new refresh token securely
-        await sessionStore.set('refresh_token', response.refresh_token);
-
+        await setPassword(
+          KEYRING_SERVICE,
+          REFRESH_TOKEN_ACCOUNT,
+          response.refresh_token,
+        );
       } catch (error) {
         // Failure means the refresh token is invalid or expired.
         console.error('Refresh failed:', error);
         setAccessToken(null);
-       // We only try to delete if the store was loaded
-      if (sessionStore) { // <-- Add check
-           try {
-             await sessionStore.delete('refresh_token');
-           } catch (deleteError) {
-             console.error("Failed to delete refresh token:", deleteError);
-           }
-         }
-       } finally {
-         setIsLoading(false);
-       }
+
+        try {
+          // Attempt to clear any lingering invalid token
+          await deletePassword(KEYRING_SERVICE, REFRESH_TOKEN_ACCOUNT);
+        } catch (deleteError) {
+          console.error('Failed to delete refresh token:', deleteError);
+        }
+      } finally {
+        setIsLoading(false);
+      }
     };
 
     tryRefreshSession();
@@ -76,31 +81,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   // 5. Define the login function
   const login = async (credentials: UserLogin) => {
-    const response: Token = await AuthService.loginForAccessTokenLoginPost(credentials);
-  // --- LOAD THE STORE HERE ---
-    if (!sessionStore) {
-      sessionStore = await Store.load('.session');
-    }
+    const response: Token =
+      await AuthService.loginForAccessTokenLoginPost(credentials);
 
     // Store access token in memory
     setAccessToken(response.access_token);
     OpenAPI.TOKEN = response.access_token;
 
-    // Store refresh token securely
-    await sessionStore.set('refresh_token', response.refresh_token);
-    await sessionStore.save(); // Explicitly save to disk
+    // Store refresh token securely in the OS keychain
+    await setPassword(
+      KEYRING_SERVICE,
+      REFRESH_TOKEN_ACCOUNT,
+      response.refresh_token,
+    );
   };
 
   // 6. Define the logout function
   const logout = async () => {
     setAccessToken(null);
     OpenAPI.TOKEN = undefined;
-    // --- LOAD THE STORE HERE ---
-    if (!sessionStore) {
-      sessionStore = await Store.load('.session');
-    }
-    await sessionStore.delete('refresh_token');
-    await sessionStore.save();
+
+    // Remove the refresh token from the OS keychain
+    await deletePassword(KEYRING_SERVICE, REFRESH_TOKEN_ACCOUNT);
   };
 
   const value = {

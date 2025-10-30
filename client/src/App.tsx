@@ -4,13 +4,14 @@ import { LoginForm } from './components/Login';
 import { hubService } from './services/HubService';
 import { LeadProfiler } from './components/apps/LeadProfiler';
 import { HubsView } from './components/HubsView'; // Import HubsView
+import { MarketPlaceView } from './components/MarketPlaceView';
 import { Button } from '@/components/ui/button'; // Assuming shadcn button for nav
 
-type View = 'profiler' | 'hubs'; // Define possible views
+type View = 'marketplace' | 'profiler' | 'hubs'; // Define possible views
 
 function App() {
   const { isAuthenticated, isLoading, logout } = useAuth();
-  const [activeView, setActiveView] = useState<View>('profiler'); // State for active view
+  const [activeView, setActiveView] = useState<View>('marketplace'); // State for active view
 
   // Initialize HubService when authenticated
   useEffect(() => {
@@ -31,6 +32,12 @@ function App() {
           <header className="flex justify-between items-center mb-6 pb-4 border-b">
             {/* Navigation Buttons */}
             <nav className="space-x-2">
+              <Button
+                variant={activeView === 'marketplace' ? 'default' : 'outline'}
+                onClick={() => setActiveView('marketplace')}
+              >
+                MarketPlace
+              </Button>
               <Button
                 variant={activeView === 'profiler' ? 'default' : 'outline'}
                 onClick={() => setActiveView('profiler')}
@@ -57,7 +64,8 @@ function App() {
           {/* Conditionally Rendered View */}
           <main>
             {/* --- Pass setActiveView prop --- */}
-            {activeView === 'profiler' && <LeadProfiler setActiveView={setActiveView} />}
+            {activeView === 'marketplace' && <MarketPlaceView />}
+            {activeView === 'profiler' && <LeadProfiler setActiveView={setActiveView as (view: 'hubs') => void} />}
             {activeView === 'hubs' && <HubsView />}
           </main>
 

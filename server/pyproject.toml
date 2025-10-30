@@ -21,7 +21,8 @@ dependencies = [
     "pydantic[email] (>=2.12.3,<3.0.0)",
     "passlib (>=1.7.4,<2.0.0)",
     "bcrypt (==4.0.1)",
-    "eventlet (>=0.40.3,<0.41.0)"
+    "eventlet (>=0.40.3,<0.41.0)",
+    "psycopg2-binary (>=2.9.11,<3.0.0)"
 ]
 
 
