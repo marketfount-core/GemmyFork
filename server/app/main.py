@@ -145,6 +145,19 @@ async def refresh_access_token(
         refresh_token=new_refresh_token
     )
 
+# --- USER PROFILE (ME) ENDPOINT ---
+@app.get("/users/me/profile", response_model=schemas.UserProfile, tags=["Users"])
+def get_user_profile(
+    current_user: models.User = Depends(get_current_user)
+):
+    """
+    Fetches the profile for the currently authenticated user,
+    including their credit balance.
+    """
+    # FastAPI will automatically filter the 'current_user' object
+    # to match the fields defined in the 'schemas.UserProfile' model.
+    return current_user
+
 # --- TEST TASK ENDPOINT ---
 @app.post("/test-task", response_model=schemas.TaskResponse, status_code=202)
 def run_test_task(request: schemas.TaskRequest):

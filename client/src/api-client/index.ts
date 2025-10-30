@@ -21,7 +21,9 @@ export type { Token } from './models/Token';
 export type { UserCreate } from './models/UserCreate';
 export type { UserLogin } from './models/UserLogin';
 export type { UserOut } from './models/UserOut';
+export type { UserProfile } from './models/UserProfile';
 export type { ValidationError } from './models/ValidationError';
 
 export { AuthService } from './services/AuthService';
 export { DefaultService } from './services/DefaultService';
+export { UsersService } from './services/UsersService';

@@ -1,26 +1,29 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from './contexts/AuthContext';
+import { useUser } from './contexts/UserContext';
 import { LoginForm } from './components/Login';
 import { hubService } from './services/HubService';
 import { LeadProfiler } from './components/apps/LeadProfiler';
-import { HubsView } from './components/HubsView'; // Import HubsView
+import { HubsView } from './components/HubsView';
 import { MarketPlaceView } from './components/MarketPlaceView';
-import { Button } from '@/components/ui/button'; // Assuming shadcn button for nav
+import { Button } from '@/components/ui/button';
+import { Coins } from 'lucide-react';
 
-type View = 'marketplace' | 'profiler' | 'hubs'; // Define possible views
+type View = 'marketplace' | 'profiler' | 'hubs';
 
 function App() {
-  const { isAuthenticated, isLoading, logout } = useAuth();
-  const [activeView, setActiveView] = useState<View>('marketplace'); // State for active view
+  const { isAuthenticated, isLoading: isAuthLoading, logout } = useAuth();
+  const { profile, isLoading: isProfileLoading } = useUser(); 
+  const [activeView, setActiveView] = useState<View>('marketplace');
 
-  // Initialize HubService when authenticated
   useEffect(() => {
     if (isAuthenticated) {
       hubService.initialize();
     }
   }, [isAuthenticated]);
 
-  if (isLoading) {
+  // Show loading message if either context is loading
+  if (isAuthLoading || (isAuthenticated && isProfileLoading)) {
     return <div className="p-4">Loading session...</div>;
   }
 
@@ -52,23 +55,43 @@ function App() {
               </Button>
             </nav>
 
-            {/* Logout Button */}
-            <Button
-              variant="destructive"
-              onClick={() => logout()}
-            >
-              Logout
-            </Button>
+            {/* --- CREDIT DISPLAY & LOGOUT --- */}
+            <div className="flex items-center space-x-4">
+              {/* Credit Balance Display */}
+              <div className="flex items-center space-x-2 border rounded-md p-2 bg-muted/50">
+                <Coins className="h-5 w-5 text-yellow-500" />
+                <div className="text-sm">
+                  <span className="font-semibold text-foreground">
+                    {profile?.silver_credits_available ?? 0}
+                  </span>
+                  <span className="text-muted-foreground"> Available</span>
+                </div>
+                {/* Only show pending if it's greater than 0 */}
+                {(profile?.silver_credits_pending ?? 0) > 0 && (
+                  <>
+                    <div className="border-l h-5" />
+                    <div className="text-sm">
+                      <span className="font-semibold text-foreground">
+                        {profile?.silver_credits_pending}
+                      </span>
+                      <span className="text-muted-foreground"> In Use</span>
+                    </div>
+                  </>
+                )}
+              </div>
+              {/* Logout Button */}
+              <Button variant="destructive" onClick={() => logout()}>
+                Logout
+              </Button>
+            </div>
           </header>
 
           {/* Conditionally Rendered View */}
           <main>
-            {/* --- Pass setActiveView prop --- */}
             {activeView === 'marketplace' && <MarketPlaceView />}
             {activeView === 'profiler' && <LeadProfiler setActiveView={setActiveView as (view: 'hubs') => void} />}
             {activeView === 'hubs' && <HubsView />}
           </main>
-
         </div>
       ) : (
         <LoginForm />

@@ -106,3 +106,17 @@ class MarketPlaceResponse(BaseModel):
     """
     all_apps: List[AppDetails]
     user_entitlements: List[uuid.UUID]
+
+# --- USER PROFILE w CREDITS SCHEMA ---
+class UserProfile(BaseModel):
+    """
+    Public-facing user profile information,
+    including credit balance.
+    """
+    id: uuid.UUID
+    email: EmailStr
+    silver_credits_available: int
+    silver_credits_pending: int
+
+    class Config:
+        from_attributes = True

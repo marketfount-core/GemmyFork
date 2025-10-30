@@ -1,20 +1,11 @@
-import {
-  createContext,
-  useState,
-  useEffect,
-  useContext,
-} from 'react';
+import { createContext, useState, useEffect, useContext, } from 'react';
 import type { ReactNode } from 'react';
-import { Store } from '@tauri-apps/plugin-store'; // This import is still needed
+import { Store } from '@tauri-apps/plugin-store';
 import { DefaultService } from '../api-client';
-import type {
-  ApiApp,
-  InstalledApp,
-} from '../types/app.types';
+import type { ApiApp, InstalledApp, } from '../types/app.types';
 import { useAuth } from './AuthContext';
 
 // 1. Define the name of our local "Library" manifest file
-// const MANIFEST_STORE = new Store('app-library.manifest'); // <-- THIS WAS THE ERROR, REMOVED.
 const MANIFEST_KEY = 'installed_apps';
 
 // 2. Define the shape of the data our Context will provide
@@ -22,7 +13,8 @@ type MarketPlaceContextType = {
   installedApps: InstalledApp[];
   availableApps: ApiApp[];
   isLoading: boolean;
-  // We will add download/uninstall functions here later
+  downloadApp: (appToDownload: ApiApp) => Promise<void>;
+  uninstallApp: (appToUninstall: InstalledApp) => Promise<void>;
 };
 
 // 3. Create the actual Context object
@@ -36,6 +28,7 @@ export function MarketPlaceProvider({ children }: { children: ReactNode }) {
   const [installedApps, setInstalledApps] = useState<InstalledApp[]>([]);
   const [availableApps, setAvailableApps] = useState<ApiApp[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [allServerApps, setAllServerApps] = useState<ApiApp[]>([]); // Store this
 
   // 5. This effect runs when the app loads and the user is logged in
   useEffect(() => {
@@ -48,19 +41,20 @@ export function MarketPlaceProvider({ children }: { children: ReactNode }) {
     const initializeAppLibrary = async () => {
       setIsLoading(true);
       try {
-        // --- FIX: Load the store using the correct static method ---
         const manifestStore = await Store.load('app-library.manifest');
 
         // --- A: Load Local Data ---
         // Get our list of already-installed apps from the local file
         let localManifest =
-          (await manifestStore.get<InstalledApp[]>(MANIFEST_KEY)) || []; // <-- Use new variable
+          (await manifestStore.get<InstalledApp[]>(MANIFEST_KEY)) || [];
 
         // --- B: Load Server Data ---
         // Fetch the master lists from the backend API
         const response = await DefaultService.getMarketplaceAppsMarketPlaceGet();
         const allApps: ApiApp[] = response.all_apps;
         const userEntitlements: string[] = response.user_entitlements;
+
+        setAllServerApps(allApps); // <-- Store all apps for later
 
         // --- C: Handle "First Run" Lead Profiler Auto-Install ---
         // This is the "Pre-populate the Manifest" logic
@@ -85,8 +79,8 @@ export function MarketPlaceProvider({ children }: { children: ReactNode }) {
             };
             localManifest.push(profilerToInstall);
             // Save the manifest immediately
-            await manifestStore.set(MANIFEST_KEY, localManifest); // <-- Use new variable
-            await manifestStore.save(); // <-- Use new variable
+            await manifestStore.set(MANIFEST_KEY, localManifest);
+            await manifestStore.save();
           }
         }
 
@@ -126,11 +120,71 @@ export function MarketPlaceProvider({ children }: { children: ReactNode }) {
     initializeAppLibrary();
   }, [isAuthenticated]); // This whole function re-runs if the user logs in/out
 
+// --- CREATE THE DOWNLOAD FUNCTION ---
+  const downloadApp = async (appToDownload: ApiApp) => {
+    console.log('Downloading app:', appToDownload.name);
+    // This is the "Download Workflow" 
+    
+    // a. Create the new "InstalledApp" object
+    const newInstalledApp: InstalledApp = {
+      id: appToDownload.id,
+      name: appToDownload.name,
+      description: appToDownload.description,
+      version: appToDownload.version,
+    };
+
+    // b. Update the local manifest file
+    const manifestStore = await Store.load('app-library.manifest');
+    const localManifest =
+      (await manifestStore.get<InstalledApp[]>(MANIFEST_KEY)) || [];
+    
+    localManifest.push(newInstalledApp);
+    await manifestStore.set(MANIFEST_KEY, localManifest);
+    await manifestStore.save();
+
+    // c. Update the React state to dynamically move the card
+    setInstalledApps((current) => [...current, newInstalledApp]);
+    setAvailableApps((current) =>
+      current.filter((app) => app.id !== appToDownload.id),
+    );
+    console.log('App installed:', newInstalledApp.name);
+  };
+
+  // --- CREATE THE UNINSTALL FUNCTION ---
+  const uninstallApp = async (appToUninstall: InstalledApp) => {
+    console.log('Uninstalling app:', appToUninstall.name);
+    // This is the "Uninstallation" logic 
+
+    // a. Update the local manifest file
+    const manifestStore = await Store.load('app-library.manifest');
+    let localManifest =
+      (await manifestStore.get<InstalledApp[]>(MANIFEST_KEY)) || [];
+
+    // Remove the app from the manifest
+    localManifest = localManifest.filter((app) => app.id !== appToUninstall.id);
+    await manifestStore.set(MANIFEST_KEY, localManifest);
+    await manifestStore.save();
+
+    // b. Update the React state to dynamically move the card
+    setInstalledApps((current) =>
+      current.filter((app) => app.id !== appToUninstall.id),
+    );
+    
+    // Find the full app details from our saved server list
+    const appToAddBack = allServerApps.find(app => app.id === appToUninstall.id);
+    if (appToAddBack) {
+      setAvailableApps((current) => [...current, appToAddBack]);
+    }
+    console.log('App uninstalled:', appToUninstall.name);
+  };
+
   // 6. Provide the values to all child components
   const value = {
     installedApps,
     availableApps,
     isLoading,
+    downloadApp,
+    uninstallApp,
   };
 
   return (
