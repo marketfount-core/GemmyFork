@@ -1,3 +1,4 @@
+import logging
 from fastapi import FastAPI, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from . import crud, schemas, models, security, services
@@ -186,9 +187,11 @@ def get_job_status(job_id: str):
         status = "SUCCESS" # Use the blueprint's "Success" term
         result = task_result.get()
     elif task_result.failed():
-        status = "FAILED" # Use the blueprint's "Failed" term
-        result = str(task_result.info) # Get the error message
-    # Other statuses (PENDING, QUEUED, IN_PROGRESS) are fine as-is
+        status = "FAILED"
+        # Log the full, detailed error for our own debugging
+        logging.error(f"Job {job_id} failed: {task_result.info}")
+        # Return a safe, generic message to the client
+        result = "Task failed due to an internal error."
     
     return schemas.JobStatusResponse(
         job_id=job_id,
@@ -200,7 +203,8 @@ def get_job_status(job_id: str):
 @app.post("/admin/add-credits", response_model=schemas.AdminCreditResponse)
 def add_credits_to_user(
     request: schemas.AdminCreditRequest,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user)
 ):
     """
     (DEV ONLY) Adds credits to a user's available balance.
@@ -238,7 +242,7 @@ def run_lead_profiler(
     """
     
     # 1. Find the App to get its cost
-    app = db.query(models.App).filter(models.App.name == "Lead Profiler").one_or_none()
+    app = db.query(models.App).filter(models.App.id == settings.LEAD_PROFILER_APP_ID).one_or_none()
     if not app:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,

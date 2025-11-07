@@ -29,5 +29,8 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 15
     REFRESH_TOKEN_EXPIRE_DAYS: int = 30
 
+    # The permanent database ID for the Lead Profiler app
+    LEAD_PROFILER_APP_ID: str = "f47ac10b-58cc-4372-a567-0e02b2c3d479"
+
 # Create a single, cached instance of the settings
 settings = Settings()

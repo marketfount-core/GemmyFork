@@ -8,7 +8,7 @@ import type { Token } from '../api-client/models/Token';
 import type { UserLogin } from '../api-client/models/UserLogin';
 
 // Tell the API client where our backend is
-OpenAPI.BASE = 'http://127.0.0.1:8000';
+OpenAPI.BASE = import.meta.env.VITE_API_BASE_URL;
 
 // 1. Setup our secure store constants
 const KEYRING_SERVICE = 'MarketFount Dynamics';

@@ -2,7 +2,7 @@
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "MarketFount Dynamics",
   "version": "0.1.0",
-  "identifier": "com.tauri.dev",
+  "identifier": "com.marketfount.dynamics",
   "build": {
     "frontendDist": "../dist",
     "devUrl": "http://localhost:5173",
@@ -19,10 +19,150 @@
         "fullscreen": false
       }
     ],
-    "security": {
-      "csp": null
+  "security": {
+    "csp": {
+      "default-src": ["'self'"],
+      "connect-src": ["'self'", "http://127.0.0.1:8000"],
+      "style-src": ["'self'", "'unsafe-inline'"],
+      "img-src": ["'self'", "data:"]
+      },
+    "capabilities": [
+    {
+      "identifier": "fs-hubs-capability",
+      "description": "Provides file system access for the Hubs feature.",
+      "windows": ["main"],
+      "permissions": [
+        {
+          "identifier": "fs:allow-read-dir",
+          "allow": [
+            "$DOCUMENT/MarketFount Dynamics",
+            "$DOCUMENT/MarketFount Dynamics/**",
+            "$HOME/OneDrive/Documents/MarketFount Dynamics",
+            "$HOME/OneDrive/Documents/MarketFount Dynamics/**"
+          ],
+          "scope": [
+            "$DOCUMENT/MarketFount Dynamics",
+            "$DOCUMENT/MarketFount Dynamics/**",
+            "$HOME/OneDrive/Documents/MarketFount Dynamics",
+            "$HOME/OneDrive/Documents/MarketFount Dynamics/**"
+          ]
+        },
+        {
+          "identifier": "fs:allow-read-file",
+          "allow": [
+            "$DOCUMENT/MarketFount Dynamics",
+            "$DOCUMENT/MarketFount Dynamics/**",
+            "$HOME/OneDrive/Documents/MarketFount Dynamics",
+            "$HOME/OneDrive/Documents/MarketFount Dynamics/**"
+          ],
+          "scope": [
+            "$DOCUMENT/MarketFount Dynamics",
+            "$DOCUMENT/MarketFount Dynamics/**",
+            "$HOME/OneDrive/Documents/MarketFount Dynamics",
+            "$HOME/OneDrive/Documents/MarketFount Dynamics/**"
+          ]
+        },
+        {
+          "identifier": "fs:allow-write-text-file",
+          "allow": [
+            "$DOCUMENT/MarketFount Dynamics",
+            "$DOCUMENT/MarketFount Dynamics/**",
+            "$HOME/OneDrive/Documents/MarketFount Dynamics",
+            "$HOME/OneDrive/Documents/MarketFount Dynamics/**"
+          ],
+          "scope": [
+            "$DOCUMENT/MarketFount Dynamics",
+            "$DOCUMENT/MarketFount Dynamics/**",
+            "$HOME/OneDrive/Documents/MarketFount Dynamics",
+            "$HOME/OneDrive/Documents/MarketFount Dynamics/**"
+          ]
+        },
+        {
+          "identifier": "fs:allow-mkdir",
+          "allow": [
+            "$DOCUMENT/MarketFount Dynamics",
+            "$DOCUMENT/MarketFount Dynamics/**",
+            "$HOME/OneDrive/Documents/MarketFount Dynamics",
+            "$HOME/OneDrive/Documents/MarketFount Dynamics/**"
+          ],
+          "scope": [
+            "$DOCUMENT/MarketFount Dynamics",
+            "$DOCUMENT/MarketFount Dynamics/**",
+            "$HOME/OneDrive/Documents/MarketFount Dynamics",
+            "$HOME/OneDrive/Documents/MarketFount Dynamics/**"
+          ]
+        },
+        {
+          "identifier": "fs:allow-remove",
+          "allow": [
+            "$DOCUMENT/MarketFount Dynamics",
+            "$DOCUMENT/MarketFount Dynamics/**",
+            "$HOME/OneDrive/Documents/MarketFount Dynamics",
+            "$HOME/OneDrive/Documents/MarketFount Dynamics/**"
+          ],
+          "scope": [
+            "$DOCUMENT/MarketFount Dynamics",
+            "$DOCUMENT/MarketFount Dynamics/**",
+            "$HOME/OneDrive/Documents/MarketFount Dynamics",
+            "$HOME/OneDrive/Documents/MarketFount Dynamics/**"
+          ]
+        },
+        {
+          "identifier": "fs:allow-rename",
+          "allow": [
+            "$DOCUMENT/MarketFount Dynamics",
+            "$DOCUMENT/MarketFount Dynamics/**",
+            "$HOME/OneDrive/Documents/MarketFount Dynamics",
+            "$HOME/OneDrive/Documents/MarketFount Dynamics/**"
+          ],
+          "scope": [
+            "$DOCUMENT/MarketFount Dynamics",
+            "$DOCUMENT/MarketFount Dynamics/**",
+            "$HOME/OneDrive/Documents/MarketFount Dynamics",
+            "$HOME/OneDrive/Documents/MarketFount Dynamics/**"
+          ]
+        },
+        {
+          "identifier": "fs:allow-copy-file",
+          "allow": [
+            "$DOCUMENT/MarketFount Dynamics",
+            "$DOCUMENT/MarketFount Dynamics/**",
+            "$HOME/OneDrive/Documents/MarketFount Dynamics",
+            "$HOME/OneDrive/Documents/MarketFount Dynamics/**"
+          ],
+          "scope": [
+            "$DOCUMENT/MarketFount Dynamics",
+            "$DOCUMENT/MarketFount Dynamics/**",
+            "$HOME/OneDrive/Documents/MarketFount Dynamics",
+            "$HOME/OneDrive/Documents/MarketFount Dynamics/**"
+          ]
+        },
+        {
+          "identifier": "fs:allow-exists",
+          "allow": [
+            "$DOCUMENT/MarketFount Dynamics",
+            "$DOCUMENT/MarketFount Dynamics/**",
+            "$HOME/OneDrive/Documents/MarketFount Dynamics",
+            "$HOME/OneDrive/Documents/MarketFount Dynamics/**"
+          ],
+          "scope": [
+            "$DOCUMENT/MarketFount Dynamics",
+            "$DOCUMENT/MarketFount Dynamics/**",
+            "$HOME/OneDrive/Documents/MarketFount Dynamics",
+            "$HOME/OneDrive/Documents/MarketFount Dynamics/**"
+          ]
+        },
+        "keyring:default",
+        "store:default",
+        "core:path:default",
+        "sql:default",
+        "sql:allow-execute",
+        "sql:allow-select"      
+      ]
     }
-  },
+  ]
+}
+},
   "bundle": {
     "active": true,
     "targets": "all",
@@ -35,9 +175,8 @@
     ]
   },
   "plugins": {
-    "sql": {
-      "preload": ["sqlite:marketfount.db"]
-    },
-    "keyring": {}
+  "sql": {
+    "preload": ["sqlite:marketfount.db"]
+    }  
   }
 }
