@@ -120,3 +120,20 @@ class UserProfile(BaseModel):
 
     class Config:
         from_attributes = True
+
+# --- Schemas for Stripe Payments ---
+
+class CheckoutSessionCreate(BaseModel):
+    """
+    Defines the shape for a request to create a checkout session.
+    We will add 'price_id' here in the future if we support
+    multiple products, but for now, the default is fine.
+    """
+    pass # No fields needed yet
+
+class CheckoutSessionResponse(BaseModel):
+    """
+    The response sent to the client, containing the URL
+    to the Stripe checkout page.
+    """
+    session_url: str

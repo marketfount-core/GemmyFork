@@ -9,8 +9,6 @@ import { request as __request } from '../core/request';
 export class UsersService {
     /**
      * Get User Profile
-     * Fetches the profile for the currently authenticated user,
-     * including their credit balance.
      * @returns UserProfile Successful Response
      * @throws ApiError
      */

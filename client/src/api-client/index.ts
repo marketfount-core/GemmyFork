@@ -10,6 +10,8 @@ export type { OpenAPIConfig } from './core/OpenAPI';
 export type { AdminCreditRequest } from './models/AdminCreditRequest';
 export type { AdminCreditResponse } from './models/AdminCreditResponse';
 export type { AppDetails } from './models/AppDetails';
+export type { CheckoutSessionCreate } from './models/CheckoutSessionCreate';
+export type { CheckoutSessionResponse } from './models/CheckoutSessionResponse';
 export type { HTTPValidationError } from './models/HTTPValidationError';
 export type { JobStatusResponse } from './models/JobStatusResponse';
 export type { LeadProfilerRequest } from './models/LeadProfilerRequest';
@@ -24,6 +26,8 @@ export type { UserOut } from './models/UserOut';
 export type { UserProfile } from './models/UserProfile';
 export type { ValidationError } from './models/ValidationError';
 
+export { AdminService } from './services/AdminService';
+export { AppsService } from './services/AppsService';
 export { AuthService } from './services/AuthService';
-export { DefaultService } from './services/DefaultService';
+export { PaymentsService } from './services/PaymentsService';
 export { UsersService } from './services/UsersService';

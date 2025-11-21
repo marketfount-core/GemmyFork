@@ -13,7 +13,6 @@ import { request as __request } from '../core/request';
 export class AuthService {
     /**
      * Register User
-     * Registers a new user.
      * @param requestBody
      * @returns UserOut Successful Response
      * @throws ApiError

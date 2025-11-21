@@ -20,8 +20,8 @@ services:
     image: redis:7-alpine # Use a modern, lightweight Redis image
     container_name: marketfount_redis
     ports:
-      - "6379:6379" # Connects your PC's localhost:6379 to the container
-
-volumes:
-  # This volume persists our database data even if the container stops
+      - "127.0.0.1:6379:6379" # Connects your PC's localhost:6379 to the container
+    volumes: 
+      - redis_data:/data
+  
   postgres_data:

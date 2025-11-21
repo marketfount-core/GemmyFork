@@ -1,5 +1,6 @@
 from sqlalchemy.orm import Session
 from . import models, schemas, security
+from sqlalchemy.exc import IntegrityError
 from .models import App, UserAppEntitlement
 from typing import List
 import uuid
@@ -93,3 +94,41 @@ def get_user_entitlements(db: Session, user_id: uuid.UUID) -> List[uuid.UUID]:
     # The query returns a list of tuples, e.g., [(uuid1,), (uuid2,)]
     # We flatten this into a simple list: [uuid1, uuid2]
     return [entitlement[0] for entitlement in entitlement_rows]
+
+# --- ADD CREDITS FUNCTION ---
+def add_credits_to_user(db: Session, user_id: str, amount: int):
+    """
+    Atomically adds a specified amount of credits to a user's
+    'silver_credits_available' balance.
+    
+    This uses a 'SELECT ... FOR UPDATE' to lock the user row,
+    preventing race conditions.
+    """
+    if amount <= 0:
+        raise ValueError("Amount to add must be positive.")
+    
+    try:
+        # 1. Begin a transaction (though FastAPI's Depends(get_db) helps)
+        # 2. Get the user and lock the row
+        user = db.query(models.User).filter(models.User.id == user_id).with_for_update().one_or_none()
+        
+        if not user:
+            raise ValueError(f"User with id {user_id} not found.")
+            
+        # 3. Perform the update
+        user.silver_credits_available += amount
+        
+        # 4. Add to session and commit
+        db.add(user)
+        db.commit()
+        
+        # 5. Refresh to get the updated state (optional but good)
+        db.refresh(user)
+        
+        return user
+        
+    except Exception as e:
+        # 6. Rollback in case of any error
+        db.rollback()
+        logging.error(f"Error in add_credits_to_user for {user_id}: {e}")
+        raise e

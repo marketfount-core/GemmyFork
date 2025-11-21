@@ -1,7 +1,7 @@
 import { createContext, useState, useEffect, useContext, } from 'react';
 import type { ReactNode } from 'react';
 import { Store } from '@tauri-apps/plugin-store';
-import { DefaultService } from '../api-client';
+import { AppsService } from '../api-client';
 import type { ApiApp, InstalledApp, } from '../types/app.types';
 import { useAuth } from './AuthContext';
 
@@ -18,7 +18,7 @@ type MarketPlaceContextType = {
 };
 
 // 3. Create the actual Context object
-const MarketPlaceContext = createContext<MarketPlaceContextType | undefined>(
+export const MarketPlaceContext = createContext<MarketPlaceContextType | undefined>(
   undefined,
 );
 
@@ -50,7 +50,7 @@ export function MarketPlaceProvider({ children }: { children: ReactNode }) {
 
         // --- B: Load Server Data ---
         // Fetch the master lists from the backend API
-        const response = await DefaultService.getMarketplaceAppsMarketPlaceGet();
+        const response = await AppsService.getMarketplaceAppsMarketPlaceGet();
         const allApps: ApiApp[] = response.all_apps;
         const userEntitlements: string[] = response.user_entitlements;
 

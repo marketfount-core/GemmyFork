@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { DefaultService } from '../../api-client';
+import { AppsService } from '../../api-client';
 import type { LeadProfilerRequest } from '../../api-client';
 // --- IMPORT SHADCN/UI COMPONENTS ---
 import { Button } from '@/components/ui/button';
@@ -40,7 +40,7 @@ export function LeadProfiler({ setActiveView }: LeadProfilerProps) {
       };
 
       // Call the API endpoint using our generated client
-      const response = await DefaultService.runLeadProfilerAppsLeadProfilerRunPost(requestData);
+      const response = await AppsService.runLeadProfilerAppsLeadProfilerRunPost(requestData);
 
       // Store the job ID and start polling
       setJobId(response.job_id);
@@ -59,7 +59,7 @@ export function LeadProfiler({ setActiveView }: LeadProfilerProps) {
 
   const checkJobStatus = async (currentJobId: string) => {
   try {
-    const statusResponse = await DefaultService.getJobStatusApiJobStatusJobIdGet(currentJobId);
+    const statusResponse = await AppsService.getJobStatusApiJobStatusJobIdGet(currentJobId);
     console.log('Polling status:', statusResponse);
 
     if (statusResponse.status === 'SUCCESS') {

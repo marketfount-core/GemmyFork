@@ -1,36 +1,51 @@
+# server/app/config.py
 from pydantic_settings import BaseSettings, SettingsConfigDict
+import os
+
+# Get the directory where this config.py file is located
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
+# Go ONE level up to the 'server' directory
+SERVER_DIR = os.path.dirname(BASE_DIR) # <--- FIX #1 (Removed one os.path.dirname)
+
+# Define the path to the .env file in the 'server' directory
+ENV_FILE_PATH = os.path.join(SERVER_DIR, '.env')
 
 class Settings(BaseSettings):
-    # Load the .env file and IGNORE any extra "ghost" variables
+    """
+    Main application settings. Loads from .env file.
+    """
+    
+    # --- Database ---
+    DATABASE_URL: str
+    
+    # --- Redis (for token deny list) ---
+    REDIS_URL: str  # <--- FIX #2 (Re-added this missing variable)
+    
+    # --- Auth & JWT ---
+    JWT_SECRET_KEY: str
+    JWT_REFRESH_SECRET_KEY: str
+    ALGORITHM: str = "HS256"
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 15
+    REFRESH_TOKEN_EXPIRE_DAYS: int = 30
+    
+    # --- Celery & Redis ---
+    CELERY_BROKER_URL: str
+    CELERY_RESULT_BACKEND: str
+    
+    # --- App-Specific ---
+    LEAD_PROFILER_APP_ID: str # UUID for the Lead Profiler app
+    
+    # --- Stripe Payments ---
+    STRIPE_API_KEY: str
+    STRIPE_WEBHOOK_SECRET: str
+    STRIPE_PRICE_ID: str # The default price for 100 Silver Credits
+    CLIENT_URL: str # Base URL of the client (e.g., http://localhost:5173)
+
     model_config = SettingsConfigDict(
-        env_file=".env", 
-        env_file_encoding='utf-8', 
+        env_file=ENV_FILE_PATH,
         extra='ignore'
     )
 
-    # === Database settings ===
-    DATABASE_URL: str
-
-    # === Redis settings ===
-    REDIS_URL: str 
-
-    # === JWT settings ===
-    
-    # Secret key for short-lived access tokens
-    JWT_SECRET_KEY: str 
-    
-    # Separate, strong secret key for long-lived refresh tokens
-    JWT_REFRESH_SECRET_KEY: str 
-    
-    # Algorithm to use for signing
-    ALGORITHM: str
-    
-    # Token lifespans, as specified in the blueprint
-    ACCESS_TOKEN_EXPIRE_MINUTES: int = 15
-    REFRESH_TOKEN_EXPIRE_DAYS: int = 30
-
-    # The permanent database ID for the Lead Profiler app
-    LEAD_PROFILER_APP_ID: str = "f47ac10b-58cc-4372-a567-0e02b2c3d479"
-
-# Create a single, cached instance of the settings
+# Create a single, cached instance to be used by the app
 settings = Settings()
