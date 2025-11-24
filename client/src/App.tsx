@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useAuth } from './contexts/AuthContext';
 import { useUser } from './contexts/UserContext';
 import { LoginForm } from './components/Login';
@@ -15,12 +15,6 @@ function App() {
   const { isAuthenticated, isLoading: isAuthLoading, logout } = useAuth();
   const { profile, isLoading: isProfileLoading } = useUser(); 
   const [activeView, setActiveView] = useState<View>('marketplace');
-
-  useEffect(() => {
-    if (isAuthenticated) {
-      hubService.initialize();
-    }
-  }, [isAuthenticated]);
 
   // Show loading message if either context is loading
   if (isAuthLoading || (isAuthenticated && isProfileLoading)) {

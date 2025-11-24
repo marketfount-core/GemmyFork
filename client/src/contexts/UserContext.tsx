@@ -39,7 +39,6 @@ export function UserProvider({ children }: { children: ReactNode }) {
       return;
     }
     try {
-      setIsLoading(true);
       const userProfile = await UsersService.getUserProfileUsersMeProfileGet();
       setProfile(userProfile);
     } catch (error) {
