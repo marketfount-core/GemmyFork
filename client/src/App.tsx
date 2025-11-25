@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useAuth } from './contexts/AuthContext';
 import { useUser } from './contexts/UserContext';
 import { LoginForm } from './components/Login';
-import { hubService } from './services/HubService';
+// Remove hubService import (it auto-initializes now)
 import { LeadProfiler } from './components/apps/LeadProfiler';
 import { HubsView } from './components/HubsView';
 import { MarketPlaceView } from './components/MarketPlaceView';
@@ -16,7 +16,17 @@ function App() {
   const { profile, isLoading: isProfileLoading } = useUser(); 
   const [activeView, setActiveView] = useState<View>('marketplace');
 
-  // Show loading message if either context is loading
+  // 1. DEFINE THE LAUNCH HANDLER
+  const handleLaunchApp = (appName: string) => {
+    console.log('Launching:', appName);
+    if (appName === 'Lead Profiler') {
+      setActiveView('profiler');
+    } else {
+      console.warn('Unknown app:', appName);
+      // Future: Add a toast notification here
+    }
+  };
+
   if (isAuthLoading || (isAuthenticated && isProfileLoading)) {
     return <div className="p-4">Loading session...</div>;
   }
@@ -25,33 +35,20 @@ function App() {
     <div className="container mx-auto p-4">
       {isAuthenticated ? (
         <div>
-          {/* Header with Navigation and Logout */}
           <header className="flex justify-between items-center mb-6 pb-4 border-b">
-            {/* Navigation Buttons */}
             <nav className="space-x-2">
-              <Button
-                variant={activeView === 'marketplace' ? 'default' : 'outline'}
-                onClick={() => setActiveView('marketplace')}
-              >
+              <Button variant={activeView === 'marketplace' ? 'default' : 'outline'} onClick={() => setActiveView('marketplace')}>
                 MarketPlace
               </Button>
-              <Button
-                variant={activeView === 'profiler' ? 'default' : 'outline'}
-                onClick={() => setActiveView('profiler')}
-              >
+              <Button variant={activeView === 'profiler' ? 'default' : 'outline'} onClick={() => setActiveView('profiler')}>
                 Lead Profiler
               </Button>
-              <Button
-                variant={activeView === 'hubs' ? 'default' : 'outline'}
-                onClick={() => setActiveView('hubs')}
-              >
+              <Button variant={activeView === 'hubs' ? 'default' : 'outline'} onClick={() => setActiveView('hubs')}>
                 Hubs
               </Button>
             </nav>
 
-            {/* --- CREDIT DISPLAY & LOGOUT --- */}
             <div className="flex items-center space-x-4">
-              {/* Credit Balance Display */}
               <div className="flex items-center space-x-2 border rounded-md p-2 bg-muted/50">
                 <Coins className="h-5 w-5 text-yellow-500" />
                 <div className="text-sm">
@@ -60,7 +57,6 @@ function App() {
                   </span>
                   <span className="text-muted-foreground"> Available</span>
                 </div>
-                {/* Only show pending if it's greater than 0 */}
                 {(profile?.silver_credits_pending ?? 0) > 0 && (
                   <>
                     <div className="border-l h-5" />
@@ -73,16 +69,15 @@ function App() {
                   </>
                 )}
               </div>
-              {/* Logout Button */}
               <Button variant="destructive" onClick={() => logout()}>
                 Logout
               </Button>
             </div>
           </header>
 
-          {/* Conditionally Rendered View */}
           <main>
-            {activeView === 'marketplace' && <MarketPlaceView />}
+            {/* 2. PASS THE HANDLER TO MARKETPLACE */}
+            {activeView === 'marketplace' && <MarketPlaceView onLaunchApp={handleLaunchApp} />}
             {activeView === 'profiler' && <LeadProfiler setActiveView={setActiveView as (view: 'hubs') => void} />}
             {activeView === 'hubs' && <HubsView />}
           </main>

@@ -1,8 +1,13 @@
 import { useMarketPlace } from '@/contexts/MarketPlaceContext';
 import { AppCard } from './AppCard';
+import type { InstalledApp } from '@/types/app.types';
 
-export function AppLibrary() {
-  // --- GET THE unistallApp FUNCTION ---
+// 1. DEFINE PROPS
+interface AppLibraryProps {
+  onLaunch: (app: InstalledApp) => void;
+}
+
+export function AppLibrary({ onLaunch }: AppLibraryProps) {
   const { installedApps, uninstallApp } = useMarketPlace();
 
   if (installedApps.length === 0) {
@@ -20,8 +25,10 @@ export function AppLibrary() {
           key={app.id}
           app={app}
           status="installed"
-          onUninstall={uninstallApp} // --- PASS UNINSTALL TO THE CARD ---
-          onDownload={() => {}} // Not needed for installed apps
+          onUninstall={uninstallApp}
+          onDownload={() => {}}
+          // 2. PASS THE PROP
+          onLaunch={onLaunch}
         />
       ))}
     </div>

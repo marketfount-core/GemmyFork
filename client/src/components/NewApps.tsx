@@ -1,27 +1,35 @@
-import { useMarketPlace } from '@/contexts/MarketPlaceContext';
 import { AppCard } from './AppCard';
+import type { ApiApp } from '@/types/app.types';
 
-export function NewApps() {
-  // --- GET THE downloadApp FUNCTION ---
-  const { availableApps, downloadApp } = useMarketPlace();
+// 1. DEFINE THE PROPS INTERFACE
+interface NewAppsProps {
+  apps: ApiApp[];
+  onInstall: (app: ApiApp) => Promise<void>;
+}
 
-  if (availableApps.length === 0) {
+// 2. ACCEPT THE PROPS
+export function NewApps({ apps, onInstall }: NewAppsProps) {
+  // Handle empty state gracefully
+  if (apps.length === 0) {
     return (
-      <p className="text-muted-foreground">
-        There are no new apps available for you at this time.
-      </p>
+      <div className="p-8 border border-dashed rounded-md text-center">
+        <p className="text-muted-foreground">
+          No new apps available at the moment.
+        </p>
+      </div>
     );
   }
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-      {availableApps.map((app) => (
+      {apps.map((app) => (
         <AppCard
           key={app.id}
           app={app}
           status="available"
-          onDownload={downloadApp} // --- PASS downloadApp TO THE CARD ---
+          onDownload={onInstall}
           onUninstall={() => {}} // Not needed for available apps
+          // No onLaunch needed here
         />
       ))}
     </div>
