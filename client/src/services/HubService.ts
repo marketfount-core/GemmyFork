@@ -4,7 +4,8 @@ import {
   exists, 
   writeTextFile, 
   mkdir,
-  readDir
+  readDir,
+  remove
 } from '@tauri-apps/plugin-fs';
 import { v4 as uuidv4 } from 'uuid';
 
@@ -199,6 +200,49 @@ class HubService {
         'INSERT OR REPLACE INTO files (id, project_id, name, relative_path, metadata_json) VALUES ($1, $2, $3, $4, $5)',
         [id, projectId, fileName, relativePath, JSON.stringify({})]
     );
+  }
+
+  // --- DELETION ---
+
+  async deleteFile(fileId: string) {
+    const db = await this.getDb();
+    
+    // 1. Get file info to find path
+    const file = await db.select<HubFile[]>('SELECT * FROM files WHERE id = $1', [fileId]);
+    if (file.length === 0) return; // Already gone
+
+    const relativePath = file[0].relative_path;
+
+    // 2. Delete from Disk
+    if (await exists(relativePath, { baseDir: BaseDirectory.Document })) {
+      await remove(relativePath, { baseDir: BaseDirectory.Document });
+    }
+
+    // 3. Delete from DB
+    await db.execute('DELETE FROM files WHERE id = $1', [fileId]);
+    console.log(`Deleted file: ${relativePath}`);
+  }
+
+  async deleteProject(projectId: string) {
+    const db = await this.getDb();
+
+    // 1. Get project info to find folder
+    const project = await db.select<Project[]>('SELECT * FROM projects WHERE id = $1', [projectId]);
+    if (project.length === 0) return;
+
+    const projectPath = `${this.ROOT_FOLDER}/${project[0].name}`;
+
+    // 2. Delete Folder from Disk (Recursive)
+    // This removes all files inside it physically
+    if (await exists(projectPath, { baseDir: BaseDirectory.Document })) {
+      await remove(projectPath, { baseDir: BaseDirectory.Document, recursive: true });
+    }
+
+    // 3. Delete from DB (Files first, then Project)
+    await db.execute('DELETE FROM files WHERE project_id = $1', [projectId]);
+    await db.execute('DELETE FROM projects WHERE id = $1', [projectId]);
+    
+    console.log(`Deleted project: ${projectPath}`);
   }
 }
 

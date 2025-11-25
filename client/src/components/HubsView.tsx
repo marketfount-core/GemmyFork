@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useSaveData } from '@/contexts/SaveDataContext';
-import { Folder, FileText, ArrowLeft, HardDrive } from 'lucide-react';
+import { Folder, FileText, ArrowLeft, HardDrive, Trash2 } from 'lucide-react';
 
 export function HubsView() {
   const [projects, setProjects] = useState<Project[]>([]);
@@ -114,11 +114,8 @@ export function HubsView() {
         console.log('File saved successfully.');
 
         // SUCCESS:
-        // 1. Clear save context
         clearDataToSave();
-        // 2. Automatically "Open" the project so the user sees the file
         setActiveProjectId(selectedProjectId);
-        // 3. Clear selection state
         setSelectedProjectId(null);
         setFinalFileName('');
 
@@ -157,6 +154,47 @@ export function HubsView() {
     }
   };
 
+  // --- DELETE HANDLERS ---
+
+  const handleDeleteProject = async (e: React.MouseEvent, projectId: string) => {
+    e.stopPropagation(); // Stop click from opening the project
+    if (!window.confirm("Are you sure? This will delete the project and ALL files inside it.")) {
+        return;
+    }
+
+    setIsLoading(true);
+    try {
+        await hubService.deleteProject(projectId);
+        // Refresh list
+        setProjects(projects.filter(p => p.id !== projectId));
+        // If we were selecting this project, clear selection
+        if (selectedProjectId === projectId) setSelectedProjectId(null);
+    } catch (err) {
+        console.error("Delete failed:", err);
+        setError("Failed to delete project.");
+    } finally {
+        setIsLoading(false);
+    }
+  };
+
+  const handleDeleteFile = async (e: React.MouseEvent, fileId: string) => {
+    e.stopPropagation();
+    if (!window.confirm("Are you sure you want to delete this file?")) {
+        return;
+    }
+
+    setIsLoadingFiles(true);
+    try {
+        await hubService.deleteFile(fileId);
+        // Refresh list
+        setProjectFiles(projectFiles.filter(f => f.id !== fileId));
+    } catch (err) {
+        console.error("Delete failed:", err);
+    } finally {
+        setIsLoadingFiles(false);
+    }
+  };
+
   // --- RENDER HELPERS ---
   const activeProjectName = projects.find(p => p.id === activeProjectId)?.name;
 
@@ -187,7 +225,7 @@ export function HubsView() {
         </div>
       </div>
 
-      {/* CREATE PROJECT (Now ALWAYS visible when at root, even during save) */}
+      {/* CREATE PROJECT (Always visible at root) */}
       {!activeProjectId && (
           <form onSubmit={handleCreateProject} className="flex items-end space-x-2 p-4 border rounded-lg bg-muted/20">
             <div className="flex-grow space-y-1">
@@ -268,14 +306,25 @@ export function HubsView() {
               
               <div className="grid grid-cols-1 gap-2">
                   {projectFiles.map((file) => (
-                      <div key={file.id} className="flex items-center p-3 border rounded-md hover:bg-muted/50 bg-card">
-                          <FileText className="h-5 w-5 text-blue-400 mr-3" />
-                          <div className="flex-grow">
-                              <p className="font-medium text-sm">{file.name}</p>
-                              <p className="text-xs text-muted-foreground">
-                                  {new Date(file.created_at).toLocaleString()}
-                              </p>
+                      <div key={file.id} className="flex items-center justify-between p-3 border rounded-md hover:bg-muted/50 bg-card group">
+                          <div className="flex items-center">
+                              <FileText className="h-5 w-5 text-blue-400 mr-3" />
+                              <div>
+                                  <p className="font-medium text-sm">{file.name}</p>
+                                  <p className="text-xs text-muted-foreground">
+                                      {new Date(file.created_at).toLocaleString()}
+                                  </p>
+                              </div>
                           </div>
+                          {/* DELETE FILE BUTTON */}
+                          <Button 
+                             variant="ghost" 
+                             size="icon" 
+                             className="opacity-0 group-hover:opacity-100 text-destructive hover:text-destructive hover:bg-destructive/10"
+                             onClick={(e) => handleDeleteFile(e, file.id)}
+                          >
+                             <Trash2 className="h-4 w-4" />
+                          </Button>
                       </div>
                   ))}
               </div>
@@ -283,7 +332,6 @@ export function HubsView() {
       ) : (
       /* --- VIEW MODE: PROJECT LIST --- */
       <div className="space-y-3">
-        {/* Show helpful message if list is empty */}
         {!isLoading && projects.length === 0 && (
             <p className="text-muted-foreground italic text-center p-4">
                 {dataToSave 
@@ -303,10 +351,8 @@ export function HubsView() {
               `}
               onClick={() => {
                   if (dataToSave) {
-                      // In "Save Mode", clicking SELECTS the project
                       setSelectedProjectId(project.id);
                   } else {
-                      // In "Browse Mode", clicking OPENS the project
                       setActiveProjectId(project.id);
                   }
               }}
@@ -321,10 +367,22 @@ export function HubsView() {
                   </div>
               </div>
               
-              {dataToSave && selectedProjectId === project.id && (
+              {dataToSave && selectedProjectId === project.id ? (
                   <span className="text-xs font-bold text-primary px-2 py-1 bg-white rounded-full">
                       Selected
                   </span>
+              ) : (
+                  // DELETE PROJECT BUTTON (Only show if NOT saving)
+                  !dataToSave && (
+                      <Button 
+                        variant="ghost" 
+                        size="icon"
+                        className="opacity-0 group-hover:opacity-100 text-destructive hover:text-destructive hover:bg-destructive/10"
+                        onClick={(e) => handleDeleteProject(e, project.id)}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                  )
               )}
             </div>
           ))}
