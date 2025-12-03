@@ -1,5 +1,3 @@
-// C:\Users\camde\OneDrive\Documents\BUSINESS\1 MarketFount\MF Dynamics\MarketFountDynamics\client\src\contexts\UserContext.tsx
-
 import {
   createContext,
   useState,
@@ -9,7 +7,7 @@ import {
 } from 'react';
 import type { ReactNode } from 'react';
 import { UsersService } from '../api-client';
-import type { UserProfile } from '../api-client'; // Our new, auto-generated type
+import type { UserProfile } from '../api-client';
 import { useAuth } from './AuthContext';
 
 // 1. Define the shape of our User Profile data
@@ -19,7 +17,7 @@ type UserProfileState = UserProfile | null;
 type UserContextType = {
   profile: UserProfileState;
   isLoading: boolean;
-  refreshProfile: () => Promise<void>; // A function to manually refetch
+  refreshProfile: () => Promise<void>;
 };
 
 // 3. Create the Context
@@ -39,20 +37,35 @@ export function UserProvider({ children }: { children: ReactNode }) {
       return;
     }
     try {
+      // Background update - no global loading state needed
       const userProfile = await UsersService.getUserProfileUsersMeProfileGet();
       setProfile(userProfile);
     } catch (error) {
       console.error('Failed to fetch user profile:', error);
-      setProfile(null); // Clear profile on error
+      // We generally don't clear the profile on a transient network error
+      // to avoid UI flashing, but for auth errors the AuthContext handles logout.
     } finally {
       setIsLoading(false);
     }
-  }, [isAuthenticated]); // Re-create this function if auth state changes
+  }, [isAuthenticated]);
 
-  // 6. Fetch profile when auth state changes (e.g., on login)
+  // 6. HEARTBEAT & INITIAL LOAD
   useEffect(() => {
+    // A. Initial Fetch
     refreshProfile();
-  }, [refreshProfile]); // Run when refreshProfile is created/updated
+
+    // B. Set up the "Heartbeat" (Poll every 30 seconds)
+    // This ensures that if credits are added externally (Admin, Stripe),
+    // the UI stays in sync without the user doing anything.
+    const intervalId = setInterval(() => {
+      if (isAuthenticated) {
+        refreshProfile();
+      }
+    }, 30_000); // 30,000 ms = 30 seconds
+
+    // Cleanup: Stop the timer if the component unmounts or user logs out
+    return () => clearInterval(intervalId);
+  }, [refreshProfile, isAuthenticated]);
 
   // 7. Provide the values
   const value = {
