@@ -22,6 +22,17 @@ export function HubsView() {
   const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
   const [finalFileName, setFinalFileName] = useState('');
 
+  // --- DATE HELPER (THE FIX) ---
+  const getLocalDate = (dateString: string): Date => {
+    if (!dateString) return new Date();
+    // SQLite timestamps (UTC) are often returned as "YYYY-MM-DD HH:MM:SS" (missing 'Z')
+    // We explicitly append 'Z' to tell JS "This is UTC", so it converts to Local correctly.
+    let safeString = dateString.endsWith('Z') ? dateString : `${dateString}Z`;
+    // Ensure strict ISO format (T instead of space) for better browser compatibility
+    safeString = safeString.replace(' ', 'T');
+    return new Date(safeString);
+  };
+
   // --- INITIAL LOAD ---
   const loadProjects = async () => {
     setIsLoading(true);
@@ -101,6 +112,27 @@ export function HubsView() {
         return;
     }
 
+    // Check overwrite
+    try {
+        const fileExists = await hubService.fileExists(
+            selectedProjectId, 
+            selectedProject.name, 
+            'Saved Profiles',
+            finalFileName
+        );
+
+        if (fileExists) {
+            const confirmOverwrite = window.confirm(
+                `A file named "${finalFileName}" already exists in this project.\n\nDo you want to overwrite it?`
+            );
+            if (!confirmOverwrite) return;
+        }
+    } catch (err) {
+        console.error("Failed to check file existence:", err);
+        setError("Could not verify file name.");
+        return;
+    }
+
     setIsLoading(true);
     setError(null);
 
@@ -157,7 +189,7 @@ export function HubsView() {
   // --- DELETE HANDLERS ---
 
   const handleDeleteProject = async (e: React.MouseEvent, projectId: string) => {
-    e.stopPropagation(); // Stop click from opening the project
+    e.stopPropagation();
     if (!window.confirm("Are you sure? This will delete the project and ALL files inside it.")) {
         return;
     }
@@ -165,9 +197,7 @@ export function HubsView() {
     setIsLoading(true);
     try {
         await hubService.deleteProject(projectId);
-        // Refresh list
         setProjects(projects.filter(p => p.id !== projectId));
-        // If we were selecting this project, clear selection
         if (selectedProjectId === projectId) setSelectedProjectId(null);
     } catch (err) {
         console.error("Delete failed:", err);
@@ -186,7 +216,6 @@ export function HubsView() {
     setIsLoadingFiles(true);
     try {
         await hubService.deleteFile(fileId);
-        // Refresh list
         setProjectFiles(projectFiles.filter(f => f.id !== fileId));
     } catch (err) {
         console.error("Delete failed:", err);
@@ -225,7 +254,7 @@ export function HubsView() {
         </div>
       </div>
 
-      {/* CREATE PROJECT (Always visible at root) */}
+      {/* CREATE PROJECT */}
       {!activeProjectId && (
           <form onSubmit={handleCreateProject} className="flex items-end space-x-2 p-4 border rounded-lg bg-muted/20">
             <div className="flex-grow space-y-1">
@@ -312,11 +341,11 @@ export function HubsView() {
                               <div>
                                   <p className="font-medium text-sm">{file.name}</p>
                                   <p className="text-xs text-muted-foreground">
-                                      {new Date(file.created_at).toLocaleString()}
+                                      {/* USE THE FIX HERE */}
+                                      {getLocalDate(file.created_at).toLocaleString()}
                                   </p>
                               </div>
                           </div>
-                          {/* DELETE FILE BUTTON */}
                           <Button 
                              variant="ghost" 
                              size="icon" 
@@ -362,7 +391,8 @@ export function HubsView() {
                   <div>
                     <h4 className="font-medium">{project.name}</h4>
                     <p className="text-xs text-muted-foreground">
-                        {new Date(project.created_at).toLocaleDateString()}
+                        {/* USE THE FIX HERE */}
+                        {getLocalDate(project.created_at).toLocaleDateString()}
                     </p>
                   </div>
               </div>
@@ -372,7 +402,6 @@ export function HubsView() {
                       Selected
                   </span>
               ) : (
-                  // DELETE PROJECT BUTTON (Only show if NOT saving)
                   !dataToSave && (
                       <Button 
                         variant="ghost" 

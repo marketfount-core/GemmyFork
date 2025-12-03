@@ -244,6 +244,15 @@ class HubService {
     
     console.log(`Deleted project: ${projectPath}`);
   }
+  
+  // Check if a file exists (for overwrite warning)
+  async fileExists(projectId: string, projectName: string, subfolder: string, fileName: string): Promise<boolean> {
+    const relativePath = `${this.ROOT_FOLDER}/${projectName}/${subfolder}/${fileName}`;
+    
+    // Check Disk (Authoritative)
+    // We check disk because that's what matters for overwriting data
+    return await exists(relativePath, { baseDir: BaseDirectory.Document });
+  }
 }
 
 export const hubService = new HubService();

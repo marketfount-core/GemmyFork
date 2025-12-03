@@ -28,11 +28,14 @@ interface ProfilerResult {
 }
 
 export function LeadProfiler({
+  sessionId, // <-- ACCEPT PROP
   setActiveView,
 }: {
+  sessionId: string; // <-- TYPE PROP
   setActiveView: (view: 'hubs') => void;
 }) {
-  const { runJob, status, result, error } = useAppJob<ProfilerResult>();
+  // PASS SESSION ID TO HOOK
+  const { runJob, status, result, error } = useAppJob<ProfilerResult>(sessionId);
   
   // 2. GET THE SAVE FUNCTION
   const { setDataToSave } = useSaveData();
