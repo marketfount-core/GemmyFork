@@ -80,7 +80,7 @@ export function AppWorkspace<InputType, ResultType>({
         <div className="overflow-auto p-4 space-y-3">
             {jobs.length === 0 && (
                 <div className="text-center py-10 text-muted-foreground">
-                    No activity yet. Run your first job above!
+                    No activity history.
                 </div>
             )}
 

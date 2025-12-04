@@ -1,4 +1,3 @@
-# server/app/config.py
 from pydantic_settings import BaseSettings, SettingsConfigDict
 import os
 
@@ -6,7 +5,7 @@ import os
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 # Go ONE level up to the 'server' directory
-SERVER_DIR = os.path.dirname(BASE_DIR) # <--- FIX #1 (Removed one os.path.dirname)
+SERVER_DIR = os.path.dirname(BASE_DIR)
 
 # Define the path to the .env file in the 'server' directory
 ENV_FILE_PATH = os.path.join(SERVER_DIR, '.env')
@@ -20,13 +19,13 @@ class Settings(BaseSettings):
     DATABASE_URL: str
     
     # --- Redis (for token deny list) ---
-    REDIS_URL: str  # <--- FIX #2 (Re-added this missing variable)
+    REDIS_URL: str  
     
     # --- Auth & JWT ---
     JWT_SECRET_KEY: str
     JWT_REFRESH_SECRET_KEY: str
     ALGORITHM: str = "HS256"
-    ACCESS_TOKEN_EXPIRE_MINUTES: int = 15
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
     REFRESH_TOKEN_EXPIRE_DAYS: int = 30
     
     # --- Celery & Redis ---

@@ -13,5 +13,6 @@ export type AppDetails = {
     silver_credits_per_run: number;
     version: string;
     min_client_version: string;
+    ui_definition?: (Record<string, any> | null);
 };
 

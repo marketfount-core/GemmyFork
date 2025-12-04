@@ -1,6 +1,6 @@
 import uuid
 from pydantic import BaseModel, EmailStr, ConfigDict
-from typing import Any, List
+from typing import Any, List, Optional, Dict
 from datetime import datetime
 
 # --- ADMIN CREDIT SCHEMAS ---
@@ -96,6 +96,8 @@ class AppDetails(BaseModel):
     silver_credits_per_run: int
     version: str
     min_client_version: str
+    ui_definition: Optional[Dict[str, Any]] = None
+
     
     # Use Pydantic v2's syntax to load from our ORM model
     model_config = ConfigDict(from_attributes=True)

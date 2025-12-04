@@ -1,3 +1,4 @@
+# server/sync_apps.py
 import asyncio
 import logging
 import uuid
@@ -37,6 +38,8 @@ async def sync_apps():
                 db_app.silver_credits_per_run = app_def.silver_credits_per_run
                 db_app.version = app_def.version
                 db_app.min_client_version = app_def.min_client_version
+                # NEW: Update UI Definition
+                db_app.ui_definition = app_def.ui_definition
             else:
                 logger.info(f"[CREATE] {app_def.name}")
                 new_app = models.App(
@@ -45,23 +48,22 @@ async def sync_apps():
                     description=app_def.description,
                     silver_credits_per_run=app_def.silver_credits_per_run,
                     version=app_def.version,
-                    min_client_version=app_def.min_client_version
+                    min_client_version=app_def.min_client_version,
+                    # NEW: Add UI Definition
+                    ui_definition=app_def.ui_definition
                 )
                 db.add(new_app)
         
         # 2. PRUNE STEP
-        # Find all apps in DB that are NOT in the manifest
         all_db_apps = db.query(models.App).all()
         for db_app in all_db_apps:
             if db_app.id not in manifest_ids:
                 logger.warning(f"[DELETE] Found orphan app: {db_app.name} ({db_app.id})")
-                # Delete related entitlements first (Foreign Key constraint)
                 db.execute(
                     models.UserAppEntitlement.__table__.delete().where(
                         models.UserAppEntitlement.app_id == db_app.id
                     )
                 )
-                # Delete the app
                 db.delete(db_app)
 
         db.commit()

@@ -1,23 +1,15 @@
-/*
- * This is the 'App' object we get from our backend API.
- * It's defined in `server/app/schemas.py` as `AppDetails`.
- */
-export type ApiApp = {
+// client/src/types/app.types.ts
+import type { AppDetails } from '../api-client';
+
+// Re-export AppDetails as ApiApp for convenience
+export type ApiApp = AppDetails;
+
+// Define what we store locally in "app-library.manifest"
+export interface InstalledApp {
   id: string;
   name: string;
   description: string;
-  silver_credits_per_run: number;
   version: string;
-  min_client_version: string;
-};
-
-/* This is the object we will save in our local "Library" manifest file.
- * It represents an app that is downloaded to the user's computer.
- */
-export type InstalledApp = {
-  id: string;
-  version: string;
-  name: string;
-  description: string; 
-  // We can add more fields here later, like `download_path`
-};
+  // NEW: Store the UI Recipe locally so apps work offline/instantly
+  ui_definition?: any; 
+}

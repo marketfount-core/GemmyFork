@@ -2,6 +2,7 @@ import uuid
 from sqlalchemy import Column, String, Integer, TIMESTAMP, func, ForeignKey, UniqueConstraint
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import declarative_base
+from sqlalchemy.dialects.postgresql import JSONB # Use JSONB for Postgres
 
 # This is the base class our models will inherit from
 Base = declarative_base()
@@ -44,6 +45,9 @@ class App(Base):
     # Versioning
     version = Column(String, nullable=False)
     min_client_version = Column(String, nullable=False)
+
+    # The Universal App Recipe
+    ui_definition = Column(JSONB, nullable=True)
     
     # Timestamps
     created_at = Column(TIMESTAMP(timezone=True), server_default=func.now())

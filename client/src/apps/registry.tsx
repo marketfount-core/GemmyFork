@@ -13,11 +13,6 @@ type AppRegistry = Record<
 >;
 
 export const APP_REGISTRY: AppRegistry = {
-  'f47ac10b-58cc-4372-a567-0e02b2c3d479': lazy(() => 
-    import('../components/apps/LeadProfiler').then(module => ({ 
-      default: module.LeadProfiler 
-    }))
-  ),
 };
 
 export const getAppComponent = (appId: string) => {

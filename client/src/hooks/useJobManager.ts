@@ -58,12 +58,18 @@ export function useJobManager<InputType, ResultType>(appId: string) {
     saveHistory();
   }, [jobs, isRestored, profile?.id, appId]);
 
-  // 4. THE POLLING ENGINE
+  // 4. THE POLLING ENGINE (Network Aware)
   useEffect(() => {
     const activeJobs = jobs.filter(j => j.status === 'queued' || j.status === 'running');
     if (activeJobs.length === 0) return;
 
     const poll = async () => {
+      // 1. NETWORK CHECK: Don't poll if we are offline
+      if (!navigator.onLine) {
+        console.log('Offline: Pausing poll...');
+        return;
+      }
+
       let jobsChanged = false;
       const updatedJobs = [...jobs];
 
@@ -93,7 +99,6 @@ export function useJobManager<InputType, ResultType>(appId: string) {
             jobsChanged = true;
             await refreshProfile(); 
           }
-          // We can also handle 'CANCELLED' if the server reports it
           else if (response.status === 'CANCELLED') {
              updatedJobs[index] = { ...updatedJobs[index], status: 'cancelled' };
              jobsChanged = true;
@@ -101,7 +106,9 @@ export function useJobManager<InputType, ResultType>(appId: string) {
           }
 
         } catch (err) {
-          console.error(`Error polling job ${job.id}`, err);
+          // 2. ERROR HANDLING: If the server is unreachable, we just skip this tick.
+          // We don't mark the job as failed; we just wait for the connection to come back.
+          console.warn(`Polling skipped for ${job.id} (Network issue?)`);
         }
       }
 
@@ -140,13 +147,12 @@ export function useJobManager<InputType, ResultType>(appId: string) {
 
   const cancelJob = async (jobId: string) => {
     try {
-      // Optimistic update
       setJobs(prev => prev.map(j => 
         j.id === jobId ? { ...j, status: 'cancelled' } : j
       ));
 
       await AppsService.cancelJobApiJobsJobIdCancelPost(jobId);
-      await refreshProfile(); // Refund credits
+      await refreshProfile();
 
     } catch (err) {
       console.error('Failed to cancel job:', err);
@@ -154,13 +160,20 @@ export function useJobManager<InputType, ResultType>(appId: string) {
   };
 
   const deleteJob = (jobId: string) => {
-    // This removes it from the list (and thus disk)
     setJobs(prev => prev.filter(j => j.id !== jobId));
   };
 
+  // --- THE FIX: SAFE CLEAR HISTORY ---
   const clearHistory = async () => {
-    if (window.confirm('Clear all history? Active jobs will continue running in the background.')) {
-        setJobs([]);
+    // Only ask if there is actually something to clear
+    const hasHistory = jobs.some(j => j.status === 'success' || j.status === 'failed' || j.status === 'cancelled');
+    if (!hasHistory) return;
+
+    if (window.confirm('Clear completed history? Any running jobs will remain active.')) {
+        // FILTER: Keep only Active jobs. Remove everything else.
+        setJobs(prev => prev.filter(job => 
+            job.status === 'queued' || job.status === 'running'
+        ));
     }
   };
 

@@ -8,6 +8,7 @@ import { AppHost } from './apps/AppHost';
 import { Button } from '@/components/ui/button';
 import { Coins, X, LayoutGrid, HardDrive, AppWindow } from 'lucide-react';
 import { Store } from '@tauri-apps/plugin-store';
+import { SessionTimeout } from './components/SessionTimeout';
 
 interface AppSession {
   sessionId: string;
@@ -125,6 +126,8 @@ function App() {
     <div className="container mx-auto p-4 flex flex-col h-screen">
       {isAuthenticated ? (
         <>
+          {/* Session Manager */}
+          <SessionTimeout />
           {/* HEADER & TABS */}
           <header className="mb-6 pb-4 border-b shrink-0">
             <div className="flex justify-between items-center mb-4">

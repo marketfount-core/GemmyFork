@@ -59,7 +59,7 @@ export function LeadProfiler({ sessionId, setActiveView }: { sessionId: string; 
   return (
     <AppWorkspace
       title="Lead Profiler"
-      cost={100}
+      cost={50}
       jobs={manager.jobs}
       cancelJob={manager.cancelJob}
       deleteJob={manager.deleteJob}
