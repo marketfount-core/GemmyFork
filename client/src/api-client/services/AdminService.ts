@@ -28,4 +28,24 @@ export class AdminService {
             },
         });
     }
+    /**
+     * Reset Pending Credits
+     * @param email
+     * @returns any Successful Response
+     * @throws ApiError
+     */
+    public static resetPendingCreditsAdminResetPendingPost(
+        email: string,
+    ): CancelablePromise<any> {
+        return __request(OpenAPI, {
+            method: 'POST',
+            url: '/admin/reset-pending',
+            query: {
+                'email': email,
+            },
+            errors: {
+                422: `Validation Error`,
+            },
+        });
+    }
 }

@@ -100,8 +100,7 @@ export function MarketPlaceProvider({ children }: { children: ReactNode }) {
         // - The user is entitled to
         // - NOT in the `installedAppIds` list
         const finalAvailableApps = allApps.filter(
-          (app) =>
-            entitledAppIds.has(app.id) && !installedAppIds.has(app.id),
+          (app) => !installedAppIds.has(app.id),
         );
 
         // --- E: Set State ---

@@ -2,13 +2,14 @@ import logging
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from celery.result import AsyncResult
-
+from pydantic import BaseModel
 from .. import crud, schemas, models, services
 from ..database import get_db
 from ..dependencies import get_current_user
 from ..config import settings
-from ..tasks import run_lead_profiler_task, simple_test_task
 from ..celery_app import celery as celery_app
+
+from ..tasks import run_lead_profiler_task, simple_test_task
 
 router = APIRouter()
 

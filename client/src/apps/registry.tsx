@@ -3,7 +3,7 @@ import type { ComponentType, LazyExoticComponent } from 'react';
 
 // 1. UPDATE INTERFACE
 export interface AppComponentProps {
-  sessionId: string; // <-- NEW REQUIRED PROP
+  sessionId: string; // 
   setActiveView: (view: 'hubs' | 'marketplace') => void;
 }
 

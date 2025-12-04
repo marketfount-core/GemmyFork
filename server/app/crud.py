@@ -163,3 +163,27 @@ def release_pending_credits(db: Session, user_id: str, amount: int):
     except Exception as e:
         db.rollback()
         raise e
+    
+def commit_credits(db: Session, user_id: str, amount: int):
+    """
+    Finalizes a transaction: Removes credits from 'pending'.
+    (They were already removed from 'available' during reservation).
+    """
+    try:
+        user = db.query(models.User).filter(models.User.id == user_id).with_for_update().one_or_none()
+        if not user:
+            raise ValueError(f"User {user_id} not found.")
+            
+        # We just decrement pending. Available was already decremented at start.
+        if user.silver_credits_pending < amount:
+             user.silver_credits_pending = 0 # Safety clamp
+        else:
+             user.silver_credits_pending -= amount
+             
+        db.add(user)
+        db.commit()
+        db.refresh(user)
+        return user
+    except Exception as e:
+        db.rollback()
+        raise e
