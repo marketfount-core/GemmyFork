@@ -132,3 +132,34 @@ def add_credits_to_user(db: Session, user_id: str, amount: int):
         db.rollback()
         logging.error(f"Error in add_credits_to_user for {user_id}: {e}")
         raise e
+    
+def release_pending_credits(db: Session, user_id: str, amount: int):
+    """
+    Atomically moves credits from 'pending' back to 'available'.
+    Used when a job is cancelled or fails.
+    """
+    if amount <= 0:
+        raise ValueError("Amount must be positive.")
+
+    try:
+        user = db.query(models.User).filter(models.User.id == user_id).with_for_update().one_or_none()
+        
+        if not user:
+            raise ValueError(f"User {user_id} not found.")
+            
+        # Ensure we don't reduce pending below zero (sanity check)
+        if user.silver_credits_pending < amount:
+            # This logic corrects "drift" if it happens, but ideally shouldn't be reached
+            amount = user.silver_credits_pending 
+            
+        user.silver_credits_pending -= amount
+        user.silver_credits_available += amount
+        
+        db.add(user)
+        db.commit()
+        db.refresh(user)
+        return user
+        
+    except Exception as e:
+        db.rollback()
+        raise e

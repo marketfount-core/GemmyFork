@@ -44,6 +44,27 @@ export class AppsService {
         });
     }
     /**
+     * Cancel Job
+     * Cancels a running or queued job and refunds credits.
+     * @param jobId
+     * @returns JobStatusResponse Successful Response
+     * @throws ApiError
+     */
+    public static cancelJobApiJobsJobIdCancelPost(
+        jobId: string,
+    ): CancelablePromise<JobStatusResponse> {
+        return __request(OpenAPI, {
+            method: 'POST',
+            url: '/api/jobs/{job_id}/cancel',
+            path: {
+                'job_id': jobId,
+            },
+            errors: {
+                422: `Validation Error`,
+            },
+        });
+    }
+    /**
      * Get Job Status
      * Fetches the status and result of a Celery task.
      * @param jobId

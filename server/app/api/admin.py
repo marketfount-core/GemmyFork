@@ -30,3 +30,11 @@ def add_credits_to_user(
         email=user.email,
         new_available_balance=user.silver_credits_available
     )
+
+@router.post("/admin/reset-pending", tags=["Admin"])
+def reset_pending_credits(email: str, db: Session = Depends(get_db)):
+    user = crud.get_user_by_email(db, email)
+    if user:
+        user.silver_credits_pending = 0
+        db.commit()
+    return {"status": "reset"}

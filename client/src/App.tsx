@@ -77,19 +77,29 @@ function App() {
   }, [sessions, activeView, isAuthenticated, isWorkspaceRestored, profile?.id]);
 
 
-  // --- HANDLERS ---
+// --- HANDLERS ---
 
+  // LAUNCH HANDLER (Singleton Pattern)
   const handleLaunchApp = (app: { id: string; name: string }) => {
-    const newSessionId = crypto.randomUUID(); 
-    
-    const newSession: AppSession = {
-      sessionId: newSessionId,
-      appId: app.id,
-      appName: app.name,
-    };
+    // Check if this app is already running
+    const existingSession = sessions.find(s => s.appId === app.id);
 
-    setSessions(prev => [...prev, newSession]);
-    setActiveView(newSessionId);
+    if (existingSession) {
+      // If it exists, just switch to it!
+      setActiveView(existingSession.sessionId);
+    } else {
+      // If not, create a new session
+      // For "Singleton" apps, we can use the app.id as the sessionId
+      // This ensures 1:1 mapping and makes persistence easier to track.
+      const newSession: AppSession = {
+        sessionId: app.id, // Use App ID as Session ID
+        appId: app.id,
+        appName: app.name,
+      };
+
+      setSessions(prev => [...prev, newSession]);
+      setActiveView(app.id);
+    }
   };
 
   const handleCloseSession = (e: React.MouseEvent, sessionId: string) => {

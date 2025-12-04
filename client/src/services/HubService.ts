@@ -1,3 +1,4 @@
+// client/src/services/HubService.ts
 import Database from '@tauri-apps/plugin-sql';
 import { 
   BaseDirectory, 
@@ -34,6 +35,40 @@ class HubService {
     return this.dbPromise;
   }
 
+  // --- HELPER: Recursive Directory Scan ---
+  // Returns a flat list of ALL files in the directory tree
+  private async scanDirectoryRecursively(
+    basePath: string, 
+    projectId: string
+  ): Promise<{ name: string; relativePath: string }[]> {
+    let results: { name: string; relativePath: string }[] = [];
+    
+    // Safety check
+    if (!(await exists(basePath, { baseDir: BaseDirectory.Document }))) {
+        return [];
+    }
+
+    const entries = await readDir(basePath, { baseDir: BaseDirectory.Document });
+    
+    for (const entry of entries) {
+        const fullRelativePath = `${basePath}/${entry.name}`;
+        
+        if (entry.isDirectory) {
+            // Recurse into subdirectory
+            const subResults = await this.scanDirectoryRecursively(fullRelativePath, projectId);
+            results = results.concat(subResults);
+        } else if (entry.isFile && entry.name.endsWith('.json')) { // Filter for supported types
+            // Store the full path relative to Document root, but we usually want relative to Project?
+            // Actually our DB stores relative to Document root (MarketFount Dynamics/Project/...)
+            results.push({
+                name: entry.name,
+                relativePath: fullRelativePath
+            });
+        }
+    }
+    return results;
+  }
+
   // --- SELF-HEALING & INITIALIZATION ---
 
   async ensureRootExists() {
@@ -49,24 +84,21 @@ class HubService {
     await this.ensureRootExists();
     const db = await this.getDb();
     
-    // 1. SYNC STEP A: Prune DB (Remove records missing on disk)
+    // 1. SYNC STEP A: Prune DB
     const dbProjects = await db.select<Project[]>('SELECT * FROM projects');
     for (const p of dbProjects) {
       const projectPath = `${this.ROOT_FOLDER}/${p.name}`;
       if (!(await exists(projectPath, { baseDir: BaseDirectory.Document }))) {
-        console.warn(`Project "${p.name}" missing on disk. Cleaning up DB...`);
         await db.execute('DELETE FROM files WHERE project_id = $1', [p.id]);
         await db.execute('DELETE FROM projects WHERE id = $1', [p.id]);
       }
     }
 
-    // 2. SYNC STEP B: Discover Disk (Atomic Insert)
+    // 2. SYNC STEP B: Discover Disk
     const diskEntries = await readDir(this.ROOT_FOLDER, { baseDir: BaseDirectory.Document });
     for (const entry of diskEntries) {
         if (entry.isDirectory) {
             const id = uuidv4();
-            // ATOMIC FIX: Only insert if name doesn't exist.
-            // This prevents the "Double-Render" race condition.
             await db.execute(
                 `INSERT INTO projects (id, name) 
                  SELECT $1, $2 
@@ -91,7 +123,6 @@ class HubService {
     await mkdir(projectPath, { baseDir: BaseDirectory.Document });
     
     const id = uuidv4();
-    // ATOMIC FIX: Safe insert here too
     await db.execute(
         `INSERT INTO projects (id, name) 
          SELECT $1, $2 
@@ -99,7 +130,6 @@ class HubService {
         [id, name]
     );
 
-    // Fetch the authoritative record (handles case where race condition happened)
     const result = await db.select<Project[]>('SELECT * FROM projects WHERE name = $1', [name]);
     return result[0];
   }
@@ -121,26 +151,21 @@ class HubService {
       }
     }
 
-    // 2. Discover Disk
-    const subfolder = 'Saved Profiles';
-    const folderPath = `${this.ROOT_FOLDER}/${projectName}/${subfolder}`;
+    // 2. Discover Disk (RECURSIVE NOW)
+    const projectRootPath = `${this.ROOT_FOLDER}/${projectName}`;
     
-    if (await exists(folderPath, { baseDir: BaseDirectory.Document })) {
-        const diskEntries = await readDir(folderPath, { baseDir: BaseDirectory.Document });
+    if (await exists(projectRootPath, { baseDir: BaseDirectory.Document })) {
+        // Use our new recursive scanner
+        const allFiles = await this.scanDirectoryRecursively(projectRootPath, projectId);
         
-        for (const entry of diskEntries) {
-            if (entry.isFile && entry.name.endsWith('.json')) {
-                const relativePath = `${this.ROOT_FOLDER}/${projectName}/${subfolder}/${entry.name}`;
-                const id = uuidv4();
-                
-                // ATOMIC FIX for Files
-                await db.execute(
-                    `INSERT INTO files (id, project_id, name, relative_path, metadata_json) 
-                     SELECT $1, $2, $3, $4, $5 
-                     WHERE NOT EXISTS(SELECT 1 FROM files WHERE relative_path = $4)`,
-                    [id, projectId, entry.name, relativePath, JSON.stringify({})]
-                );
-            }
+        for (const file of allFiles) {
+            const id = uuidv4();
+            await db.execute(
+                `INSERT INTO files (id, project_id, name, relative_path, metadata_json) 
+                 SELECT $1, $2, $3, $4, $5 
+                 WHERE NOT EXISTS(SELECT 1 FROM files WHERE relative_path = $4)`,
+                [id, projectId, file.name, file.relativePath, JSON.stringify({})]
+            );
         }
     }
 
@@ -151,6 +176,12 @@ class HubService {
   }
 
   // --- SAVING DATA ---
+
+  // Check if a file exists (for overwrite warning)
+  async fileExists(projectId: string, projectName: string, subfolder: string, fileName: string): Promise<boolean> {
+    const relativePath = `${this.ROOT_FOLDER}/${projectName}/${subfolder}/${fileName}`;
+    return await exists(relativePath, { baseDir: BaseDirectory.Document });
+  }
 
   async findAvailableFilename(
     projectId: string, 
@@ -206,52 +237,31 @@ class HubService {
 
   async deleteFile(fileId: string) {
     const db = await this.getDb();
-    
-    // 1. Get file info to find path
     const file = await db.select<HubFile[]>('SELECT * FROM files WHERE id = $1', [fileId]);
-    if (file.length === 0) return; // Already gone
+    if (file.length === 0) return;
 
     const relativePath = file[0].relative_path;
 
-    // 2. Delete from Disk
     if (await exists(relativePath, { baseDir: BaseDirectory.Document })) {
       await remove(relativePath, { baseDir: BaseDirectory.Document });
     }
 
-    // 3. Delete from DB
     await db.execute('DELETE FROM files WHERE id = $1', [fileId]);
-    console.log(`Deleted file: ${relativePath}`);
   }
 
   async deleteProject(projectId: string) {
     const db = await this.getDb();
-
-    // 1. Get project info to find folder
     const project = await db.select<Project[]>('SELECT * FROM projects WHERE id = $1', [projectId]);
     if (project.length === 0) return;
 
     const projectPath = `${this.ROOT_FOLDER}/${project[0].name}`;
 
-    // 2. Delete Folder from Disk (Recursive)
-    // This removes all files inside it physically
     if (await exists(projectPath, { baseDir: BaseDirectory.Document })) {
       await remove(projectPath, { baseDir: BaseDirectory.Document, recursive: true });
     }
 
-    // 3. Delete from DB (Files first, then Project)
     await db.execute('DELETE FROM files WHERE project_id = $1', [projectId]);
     await db.execute('DELETE FROM projects WHERE id = $1', [projectId]);
-    
-    console.log(`Deleted project: ${projectPath}`);
-  }
-  
-  // Check if a file exists (for overwrite warning)
-  async fileExists(projectId: string, projectName: string, subfolder: string, fileName: string): Promise<boolean> {
-    const relativePath = `${this.ROOT_FOLDER}/${projectName}/${subfolder}/${fileName}`;
-    
-    // Check Disk (Authoritative)
-    // We check disk because that's what matters for overwriting data
-    return await exists(relativePath, { baseDir: BaseDirectory.Document });
   }
 }
 

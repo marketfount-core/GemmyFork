@@ -55,6 +55,46 @@ def run_lead_profiler(
     
     return schemas.TaskResponse(job_id=task.id, status="Queued")
 
+# --- BACKEND CANCELLATION ---
+@router.post("/api/jobs/{job_id}/cancel", response_model=schemas.JobStatusResponse, tags=["Apps"])
+def cancel_job(
+    job_id: str,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user)
+):
+    """
+    Cancels a running or queued job and refunds credits.
+    """
+    task_result = AsyncResult(job_id, app=celery_app)
+    
+    # 1. Check if already done
+    if task_result.ready():
+        return schemas.JobStatusResponse(
+            job_id=job_id, 
+            status=task_result.status, 
+            result="Cannot cancel: Job already finished."
+        )
+
+    # 2. Revoke the task (Kill it)
+    # terminate=True kills the worker process if it's currently executing
+    task_result.revoke(terminate=True)
+    
+    # 3. Refund Credits
+    # We assume a fixed cost for now or retrieve it from a 'Job' table if we had one.
+    # For MVP, we refund the standard Lead Profiler cost (100).
+    # FUTURE: Store 'cost' in Redis/DB alongside job_id to support variable costs.
+    REFUND_AMOUNT = 100
+    
+    try:
+        # We use the new function to move Pending -> Available
+        crud.release_pending_credits(db, str(current_user.id), REFUND_AMOUNT)
+        logging.info(f"Job {job_id} cancelled. {REFUND_AMOUNT} credits released from pending.")
+    except Exception as e:
+        logging.error(f"Failed to release credits for job {job_id}: {e}")
+        # We still return 'Cancelled' status, but log the critical error
+    
+    return schemas.JobStatusResponse(job_id=job_id, status="CANCELLED", result="Job cancelled by user.")
+
 # --- JOB STATUS ---
 @router.get("/api/job/status/{job_id}", response_model=schemas.JobStatusResponse, tags=["Apps"])
 def get_job_status(job_id: str):
