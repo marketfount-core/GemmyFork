@@ -3,13 +3,13 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from celery.result import AsyncResult
 from pydantic import BaseModel
-from .. import crud, schemas, models, services
+from .. import crud, schemas, models, credit_service
 from ..database import get_db
 from ..dependencies import get_current_user
 from ..config import settings
 from ..celery_app import celery as celery_app
 
-from ..tasks import run_lead_profiler_task, simple_test_task
+from ..tasks import run_lead_profiler_task
 
 router = APIRouter()
 
@@ -41,8 +41,8 @@ def run_lead_profiler(
         raise HTTPException(status_code=404, detail="Lead Profiler app not found.")
 
     try:
-        cost = services.reserve_credits(db=db, user_id=current_user.id, app_id=app.id)
-    except services.InsufficientCreditsError as e:
+        cost = credit_service.reserve_credits(db=db, user_id=current_user.id, app_id=app.id)
+    except credit_service.InsufficientCreditsError as e:
         raise HTTPException(status_code=402, detail=str(e))
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Error reserving credits: {e}")
@@ -51,6 +51,7 @@ def run_lead_profiler(
         user_id_str=str(current_user.id),
         lead_full_name=request.lead_full_name,
         company=request.company,
+        industry=request.industry,
         cost=cost
     )
     

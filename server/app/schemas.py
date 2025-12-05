@@ -71,9 +71,9 @@ class JobStatusResponse(BaseModel):
 
 # --- LEAD PROFILER Schema ---
 class LeadProfilerRequest(BaseModel):
-    """Schema for the Lead Profiler app input."""
     lead_full_name: str
     company: str
+    industry: Optional[str] = None
 
 # --- TASK SCHEMAS ---
 class TaskRequest(BaseModel):
@@ -139,3 +139,24 @@ class CheckoutSessionResponse(BaseModel):
     to the Stripe checkout page.
     """
     session_url: str
+
+# --- LEAD PROFILER RESULT SCHEMAS ---
+
+class LeadProfileData(BaseModel):
+    full_name: str
+    company: str
+    role: str
+    time_in_role: str
+    location: str
+    email_guess: str
+    linkedin_url: str
+    company_url: str
+    summary: str
+    key_insights: List[str]
+    pain_points: List[str]
+    confidence_score: int
+    disc_type: str
+    ice_breaker: str
+
+class LeadProfilerResult(BaseModel):
+    profile: LeadProfileData

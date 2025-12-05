@@ -46,5 +46,10 @@ class Settings(BaseSettings):
         extra='ignore'
     )
 
+    # --- GOOGLE SERVICES ---
+    GOOGLE_API_KEY: str          # For Gemini
+    GOOGLE_SEARCH_API_KEY: str   # For Custom Search
+    GOOGLE_SEARCH_CX: str        # For Custom Search Engine ID
+
 # Create a single, cached instance to be used by the app
 settings = Settings()
