@@ -32,9 +32,8 @@ class UserOut(UserBase):
     created_at: datetime
     silver_credits_available: int
     silver_credits_pending: int
+    gold_credits: int = 0
 
-    # This tells Pydantic to read the data 
-    # even if it's not a dict (e.g., an ORM model)
     class Config:
         from_attributes = True
 
@@ -97,6 +96,8 @@ class AppDetails(BaseModel):
     version: str
     min_client_version: str
     ui_definition: Optional[Dict[str, Any]] = None
+    price_gold: int = 0
+    partner_id: Optional[uuid.UUID] = None
 
     
     # Use Pydantic v2's syntax to load from our ORM model
@@ -119,6 +120,7 @@ class UserProfile(BaseModel):
     email: EmailStr
     silver_credits_available: int
     silver_credits_pending: int
+    gold_credits: int = 0
 
     class Config:
         from_attributes = True

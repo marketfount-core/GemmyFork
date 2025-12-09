@@ -3,7 +3,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 # Import our new routers
-from .api import auth, apps, admin, payments
+from .api import auth, apps, admin, payments, callbacks
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
@@ -16,8 +16,12 @@ app = FastAPI(
 )
 
 # Define allowed origins
+# We add both localhost and 127.0.0.1 to cover all bases
 origins = [
-    "http://localhost:5173",  # The default Vite dev server
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    "tauri://localhost", # Standard Tauri origin on Windows/Linux
+    "tauri://127.0.0.1"
 ]
 
 # Add CORSMiddleware
@@ -34,3 +38,4 @@ app.include_router(auth.router)
 app.include_router(apps.router)
 app.include_router(admin.router)
 app.include_router(payments.router)
+app.include_router(callbacks.router)

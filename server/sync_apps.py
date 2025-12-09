@@ -1,4 +1,3 @@
-# server/sync_apps.py
 import asyncio
 import logging
 import uuid
@@ -36,9 +35,10 @@ async def sync_apps():
                 db_app.name = app_def.name
                 db_app.description = app_def.description
                 db_app.silver_credits_per_run = app_def.silver_credits_per_run
+                # NEW: Update Gold Price
+                db_app.price_gold = app_def.price_gold
                 db_app.version = app_def.version
                 db_app.min_client_version = app_def.min_client_version
-                # NEW: Update UI Definition
                 db_app.ui_definition = app_def.ui_definition
             else:
                 logger.info(f"[CREATE] {app_def.name}")
@@ -47,9 +47,10 @@ async def sync_apps():
                     name=app_def.name,
                     description=app_def.description,
                     silver_credits_per_run=app_def.silver_credits_per_run,
+                    # NEW: Set Gold Price
+                    price_gold=app_def.price_gold,
                     version=app_def.version,
                     min_client_version=app_def.min_client_version,
-                    # NEW: Add UI Definition
                     ui_definition=app_def.ui_definition
                 )
                 db.add(new_app)

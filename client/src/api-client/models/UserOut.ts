@@ -8,5 +8,6 @@ export type UserOut = {
     created_at: string;
     silver_credits_available: number;
     silver_credits_pending: number;
+    gold_credits?: number;
 };
 

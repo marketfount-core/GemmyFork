@@ -133,6 +133,7 @@ def add_credits_to_user(db: Session, user_id: str, amount: int):
         logging.error(f"Error in add_credits_to_user for {user_id}: {e}")
         raise e
     
+# --- RELEASE PENDING CREDITS ---    
 def release_pending_credits(db: Session, user_id: str, amount: int):
     """
     Atomically moves credits from 'pending' back to 'available'.
@@ -187,3 +188,7 @@ def commit_credits(db: Session, user_id: str, amount: int):
     except Exception as e:
         db.rollback()
         raise e
+    
+# --- GET APP BY ID ---
+def get_app_by_id(db: Session, app_id: str):
+    return db.query(models.App).filter(models.App.id == app_id).one_or_none()

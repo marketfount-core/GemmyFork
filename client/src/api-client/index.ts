@@ -29,5 +29,6 @@ export type { ValidationError } from './models/ValidationError';
 export { AdminService } from './services/AdminService';
 export { AppsService } from './services/AppsService';
 export { AuthService } from './services/AuthService';
+export { PartnersService } from './services/PartnersService';
 export { PaymentsService } from './services/PaymentsService';
 export { UsersService } from './services/UsersService';

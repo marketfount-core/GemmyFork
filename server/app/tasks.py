@@ -1,4 +1,3 @@
-# server/app/tasks.py
 import time
 import json
 import datetime
@@ -11,12 +10,17 @@ from . import crud
 from .config import settings
 from .services.google_search import search_google
 from .services.scraper import scrape_url
+import httpx
+from celery.exceptions import Ignore
+from .utils.security_utils import generate_hmac_signature
+from .redis_client import redis_client # We need to store job metadata
 
 # Configure Gemini
 genai.configure(api_key=settings.GOOGLE_API_KEY)
 
 logger = logging.getLogger(__name__)
 
+# --- LEAD PROFILER TASK ---
 @celery.task(bind=True)
 def run_lead_profiler_task(self, user_id_str: str, lead_full_name: str, company: str, industry: str = None, cost: int = 50):
     try:
@@ -185,3 +189,73 @@ def run_lead_profiler_task(self, user_id_str: str, lead_full_name: str, company:
         finally:
             db.close()
         raise e
+
+# --- WEBHOOK APP TASK ---    
+@celery.task(bind=True)
+def run_webhook_app_task(self, user_id_str: str, app_id_str: str, inputs: dict, cost: int):
+    """
+    The "Gateway" Task.
+    1. Looks up the App's webhook URL and Partner's Secret.
+    2. Sends the signed request to the Partner.
+    3. Saves job metadata to Redis (so we can process the callback later).
+    4. Suspends itself (does NOT return success yet).
+    """
+    db = SessionLocal()
+    try:
+        # 1. Get App & Partner Details
+        app = crud.get_app_by_id(db, app_id_str)
+        if not app or not app.webhook_url:
+            raise ValueError("App not configured for webhook execution.")
+            
+        partner = app.partner
+        if not partner:
+            raise ValueError("App has no associated partner.")
+
+        # 2. Prepare Payload
+        payload = {
+            "job_id": self.request.id, # The Celery Task ID
+            "user_id": user_id_str,    # Anonymized or hashed if needed in future
+            "inputs": inputs,
+            "timestamp": time.time()
+        }
+        
+        # 3. Sign Payload
+        signature = generate_hmac_signature(partner.webhook_signing_secret, payload)
+        
+        # 4. Send to Partner (Async/Fire-and-Forget style)
+        # We assume the partner acknowledges receipt immediately.
+        with httpx.Client(timeout=10.0) as client:
+            response = client.post(
+                app.webhook_url,
+                json=payload,
+                headers={
+                    "X-MarketFount-Signature": signature,
+                    "Content-Type": "application/json"
+                }
+            )
+            response.raise_for_status()
+
+        # 5. Save Metadata to Redis (TTL 24 hours)
+        # We need this to verify the callback and charge the user later.
+        job_meta = {
+            "user_id": user_id_str,
+            "app_id": app_id_str,
+            "partner_id": str(partner.id),
+            "cost": cost,
+            "secret": partner.webhook_signing_secret # Temp store to verify callback
+        }
+        redis_client.setex(f"job_meta:{self.request.id}", 86400, json.dumps(job_meta))
+
+        # 6. Suspend Task
+        # We update state to 'PARTNER_PROCESSING' so the client knows it's working.
+        # We raise Ignore() so Celery doesn't mark it as SUCCESS yet.
+        self.update_state(state='PARTNER_PROCESSING', meta={'status': 'Waiting for Partner...'})
+        raise Ignore()
+
+    except Exception as e:
+        logger.error(f"Webhook Task Failed: {e}")
+        # Refund immediately on dispatch failure
+        crud.release_pending_credits(db, user_id_str, cost)
+        raise e
+    finally:
+        db.close()

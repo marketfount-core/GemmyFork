@@ -3,6 +3,7 @@ import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { Loader2 } from 'lucide-react';
 import type { AppInput } from '@/types/universal-app.types';
+import { AuthBridge } from './AuthBridge';
 
 interface UniversalFormProps {
   inputs: AppInput[];
@@ -19,7 +20,7 @@ export function UniversalForm({
   onChange,
   onSubmit,
   isSubmitting,
-  submitLabel = 'Run Analysis',
+  submitLabel = 'Run AI',
 }: UniversalFormProps) {
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-4">
@@ -32,7 +33,18 @@ export function UniversalForm({
             </Label>
             
             {/* Render different input types based on definition */}
-            {input.type === 'text' || input.type === 'email' || input.type === 'number' ? (
+            {/* Case A: Auth Bridge */}
+            {input.type === 'auth_bridge' ? (
+              <AuthBridge
+                provider={input.provider || 'generic'}
+                label={input.label}
+                isConnected={!!values[input.key]}
+                onConnect={(token) => onChange(input.key, token)}
+              />
+            ) : 
+            
+            /* Case B: Standard Text Inputs (EXISTING) */
+            input.type === 'text' || input.type === 'email' || input.type === 'number' ? (
               <Input
                 id={input.key}
                 type={input.type}
@@ -43,7 +55,7 @@ export function UniversalForm({
                 disabled={isSubmitting}
               />
             ) : (
-              // Fallback for types we haven't built yet
+              /* Case C: Fallback */
               <div className="text-red-500 text-xs">Unsupported input type: {input.type}</div>
             )}
           </div>

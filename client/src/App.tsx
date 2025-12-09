@@ -131,31 +131,43 @@ function App() {
           {/* HEADER & TABS */}
           <header className="mb-6 pb-4 border-b shrink-0">
             <div className="flex justify-between items-center mb-4">
-               <div className="flex items-center space-x-4 ml-auto">
-                  <div className="flex items-center space-x-2 border rounded-md p-2 bg-muted/50">
-                    <Coins className="h-5 w-5 text-yellow-500" />
+              <div className="flex items-center space-x-4 ml-auto">
+                {/* GOLD CREDITS (NEW) */}
+                <div className="flex items-center space-x-2 border rounded-md p-2 bg-yellow-50 border-yellow-200">
+                  <Coins className="h-5 w-5 text-yellow-600" />
+                  <div className="text-sm">
+                    <span className="font-bold text-yellow-800">
+                      {profile?.gold_credits ?? 0}
+                    </span>
+                    <span className="text-yellow-700/80 ml-1">Gold</span>
+                  </div>
+                </div>
+
+              {/* SILVER CREDITS (Existing) */}
+              <div className="flex items-center space-x-2 border rounded-md p-2 bg-muted/50">
+                <div className="h-4 w-4 rounded-full border-2 border-slate-400 bg-slate-200" /> {/* Silver Coin Icon */}
+                <div className="text-sm">
+                  <span className="font-semibold text-foreground">
+                    {profile?.silver_credits_available ?? 0}
+                  </span>
+                  <span className="text-muted-foreground"> Silver</span>
+                </div>
+                {(profile?.silver_credits_pending ?? 0) > 0 && (
+                  <>
+                    <div className="border-l h-5 mx-2" />
                     <div className="text-sm">
                       <span className="font-semibold text-foreground">
-                        {profile?.silver_credits_available ?? 0}
+                        {profile?.silver_credits_pending}
                       </span>
-                      <span className="text-muted-foreground"> Available</span>
+                      <span className="text-muted-foreground"> In Use</span>
                     </div>
-                    {(profile?.silver_credits_pending ?? 0) > 0 && (
-                      <>
-                        <div className="border-l h-5" />
-                        <div className="text-sm">
-                          <span className="font-semibold text-foreground">
-                            {profile?.silver_credits_pending}
-                          </span>
-                          <span className="text-muted-foreground"> In Use</span>
-                        </div>
-                      </>
-                    )}
-                  </div>
-                  <Button variant="destructive" size="sm" onClick={() => logout()}>
-                    Logout
-                  </Button>
-               </div>
+                  </>
+                )}
+              </div></div>
+
+              <Button variant="destructive" onClick={() => logout()}>
+                Logout
+              </Button>
             </div>
 
             <nav className="flex items-center space-x-2 overflow-x-auto pb-1">

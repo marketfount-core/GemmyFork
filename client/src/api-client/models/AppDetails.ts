@@ -14,5 +14,7 @@ export type AppDetails = {
     version: string;
     min_client_version: string;
     ui_definition?: (Record<string, any> | null);
+    price_gold?: number;
+    partner_id?: (string | null);
 };
 

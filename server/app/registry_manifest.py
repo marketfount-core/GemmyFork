@@ -6,21 +6,25 @@ class AppDefinition(BaseModel):
     name: str
     description: str
     silver_credits_per_run: int
+    # NEW: Gold Price (Unlock Cost)
+    price_gold: int = 0 
     version: str
     min_client_version: str
     ui_definition: Optional[Dict[str, Any]] = None
 
+# --- THE APP MANIFEST ---
 APP_MANIFEST: List[AppDefinition] = [
-    # 1. LEAD PROFILER (v2 - The Real Deal)
+    # 1. LEAD PROFILER
     AppDefinition(
         id="f47ac10b-58cc-4372-a567-0e02b2c3d479",
         name="Lead Profiler",
         description="Generate a comprehensive sales dossier including time-in-role, pain points, and strategic advice.",
         silver_credits_per_run=50,
-        version="1.2.0", # Bump version to force update
+        price_gold=0, # Free to unlock for now
+        version="1.2.0",
         min_client_version="1.0.0",
         
-        # THE RECIPE
+        # THE RECIPE (Keep your existing JSON here)
         ui_definition={
             "id": "f47ac10b-58cc-4372-a567-0e02b2c3d479",
             "name": "Lead Profiler",
@@ -43,8 +47,8 @@ APP_MANIFEST: List[AppDefinition] = [
                 {
                     "key": "industry",
                     "type": "text",
-                    "label": "Industry (Optional)",
-                    "placeholder": "e.g. Marketing AI, SaaS, Plumbing",
+                    "label": "Occupation / Industry",
+                    "placeholder": "e.g. Marketing AI, SaaS",
                     "required": False
                 }
             ],
@@ -53,24 +57,14 @@ APP_MANIFEST: List[AppDefinition] = [
                 "method": "POST"
             },
             "outputs": [
-                # --- IDENTITY SECTION ---
-                { "key": "profile.role", "type": "key-value", "label": "Current Role" },
-                { "key": "profile.time_in_role", "type": "key-value", "label": "Time in Role" },
-                { "key": "profile.location", "type": "key-value", "label": "Location" },
-                { "key": "profile.confidence_score", "type": "key-value", "label": "AI Confidence (0-100)" },
-                
-                # --- CONTACT SECTION ---
-                { "key": "profile.email_guess", "type": "key-value", "label": "Email Guess" },
-                { "key": "profile.linkedin_url", "type": "link", "label": "LinkedIn Profile" },
-                
-                # --- STRATEGY SECTION ---
-                { "key": "profile.disc_type", "type": "key-value", "label": "DISC Personality" },
-                { "key": "profile.ice_breaker", "type": "text-block", "label": "Recommended Ice Breaker" },
-                
-                # --- INTELLIGENCE SECTION ---
-                { "key": "profile.summary", "type": "text-block", "label": "Professional Summary" },
-                { "key": "profile.pain_points", "type": "list", "label": "Likely Pain Points & Challenges" },
-                { "key": "profile.key_insights", "type": "list", "label": "Key Insights" }
+                { "key": "profile.professional.role", "type": "key-value", "label": "Role" },
+                { "key": "profile.professional.time_in_role", "type": "key-value", "label": "Time in Role" },
+                { "key": "profile.professional.business_focus", "type": "text-block", "label": "Business Focus & Mandate" },
+                { "key": "profile.personal", "type": "social-links", "label": "Verified Social Profiles" },
+                { "key": "profile.strategy.confidence_score", "type": "key-value", "label": "Profile Confidence" },
+                { "key": "profile.strategy.ice_breaker", "type": "text-block", "label": "Recommended Ice Breaker" },
+                { "key": "profile.strategy.pain_points", "type": "list", "label": "Strategic Pain Points" },
+                { "key": "profile.strategy.key_insights", "type": "list", "label": "Key Insights" }
             ]
         }
     ),

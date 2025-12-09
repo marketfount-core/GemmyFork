@@ -1,6 +1,5 @@
-# server/app/database.py
 from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker, Session
+from sqlalchemy.orm import sessionmaker, Session, declarative_base
 from .config import settings
 from contextlib import contextmanager
 
@@ -13,6 +12,9 @@ engine = create_engine(
 SessionLocal = sessionmaker(
     autocommit=False, autoflush=False, bind=engine
 )
+
+# Create the Base class for our models to inherit from
+Base = declarative_base()
 
 # Dependency to get a DB session
 def get_db() -> Session:
