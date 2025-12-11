@@ -2,9 +2,10 @@ import { useState, useEffect } from 'react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Loader2, AlertCircle } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
-import { OpenAPI } from '@/api-client';
+import { AppsService, OpenAPI } from '@/api-client';
 
 interface DynamicSelectProps {
+  appId: string;
   label: string;
   value: string;
   onChange: (val: string) => void;
@@ -13,7 +14,7 @@ interface DynamicSelectProps {
   disabled?: boolean;
 }
 
-export function DynamicSelect({ label, value, onChange, dataSource, dependencyValue, disabled }: DynamicSelectProps) {
+export function DynamicSelect({ appId, label, value, onChange, dataSource, dependencyValue, disabled }: DynamicSelectProps) {
   const { accessToken } = useAuth();
   const [options, setOptions] = useState<{ label: string; value: string }[]>([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -21,46 +22,28 @@ export function DynamicSelect({ label, value, onChange, dataSource, dependencyVa
 
   // Fetch options when the component mounts OR when the dependency (cookie) changes
   useEffect(() => {
-    // If this field depends on another (like a cookie), don't fetch until we have it.
-    if (!dependencyValue) return;
+    // If dependency is required but missing, wait.
+    if (dependencyValue === undefined && dataSource.endpoint.includes('{{')) return; // Basic check, or just rely on parent
 
     const fetchOptions = async () => {
       setIsLoading(true);
       setError(null);
 
       try {
-        // We use the same Proxy logic: Client -> Your Server -> Partner Helper Webhook
-        // But for "Helper" endpoints, we usually hit a dedicated route on your server 
-        // to proxy this specific fetch safely.
-        // For MVP, we can reuse the generic "Run" endpoint logic or a dedicated "Proxy" endpoint.
         
-        // SIMPLIFICATION FOR MVP: 
-        // We will assume your server has a generic proxy endpoint for this, 
-        // OR we just simulate the fetch if we haven't built the "Helper Proxy" backend yet.
+        // We use the generated service (once synced)
+        const response = await AppsService.proxyAppHelperAppsProxyHelperPost({
+            app_id: appId,
+            target_url: dataSource.endpoint,
+            context: { cookie: dependencyValue }
+        });
         
-        // Let's assume we hit: POST /api/apps/proxy-helper
-        const baseUrl = OpenAPI.BASE || import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
-        
-        // Construct the payload for the helper
-        const payload = {
-            target_url: dataSource.endpoint, // The Partner's URL
-            context: dependencyValue // The Cookie/Key
-        };
-
-        // Note: We need to build this endpoint on the server if it doesn't exist.
-        // For now, let's just log it to prove the UI logic works.
-        console.log(`[DynamicSelect] Fetching from ${dataSource.endpoint} using context:`, dependencyValue);
-        
-        // Simulate Network Delay & Response
-        await new Promise(r => setTimeout(r, 1500));
-        
-        // Mock Response (Doug's server would return this)
-        const mockResponse = [
-            { label: "Personal Profile", value: "urn:li:person:123" },
-            { label: "MarketFount Page", value: "urn:li:company:456" }
-        ];
-        
-        setOptions(mockResponse);
+        // Validate response format
+        if (Array.isArray(response)) {
+            setOptions(response);
+        } else {
+            throw new Error("Invalid response from partner");
+        }
 
       } catch (err) {
         console.error("Failed to fetch dynamic options:", err);
@@ -71,7 +54,7 @@ export function DynamicSelect({ label, value, onChange, dataSource, dependencyVa
     };
 
     fetchOptions();
-  }, [dataSource, dependencyValue]);
+  }, [appId, dataSource, dependencyValue]);
 
   return (
     <div className="space-y-2">
@@ -83,7 +66,7 @@ export function DynamicSelect({ label, value, onChange, dataSource, dependencyVa
         <Select 
             value={value} 
             onValueChange={onChange} 
-            disabled={disabled || isLoading || !dependencyValue}
+            disabled={disabled || isLoading}
         >
         <SelectTrigger>
             <SelectValue placeholder={isLoading ? "Loading options..." : `Select ${label}`} />

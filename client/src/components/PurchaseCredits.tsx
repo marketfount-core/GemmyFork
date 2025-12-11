@@ -85,7 +85,7 @@ export function PurchaseCredits() {
                 </CardDescription>
               </CardHeader>
               <CardContent>
-                <div className="text-3xl font-bold text-yellow-900">20 Credits</div>
+                <div className="text-3xl font-bold text-yellow-900">25 Credits</div>
                 <div className="text-sm text-yellow-700 font-medium mt-1">$5.00</div>
               </CardContent>
               <CardFooter>

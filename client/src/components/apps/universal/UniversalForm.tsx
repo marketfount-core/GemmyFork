@@ -7,6 +7,7 @@ import { AuthBridge } from './AuthBridge';
 import { DynamicSelect } from './DynamicSelect';
 
 interface UniversalFormProps {
+  appId: string;
   inputs: AppInput[];
   values: Record<string, any>;
   onChange: (key: string, value: any) => void;
@@ -16,6 +17,7 @@ interface UniversalFormProps {
 }
 
 export function UniversalForm({
+  appId,
   inputs,
   values,
   onChange,
@@ -46,6 +48,7 @@ export function UniversalForm({
             /* Case B: Dynamic Select */
             input.type === 'dynamic_select' ? (
               <DynamicSelect
+                appId={appId}
                 label={input.label}
                 value={values[input.key] || ''}
                 onChange={(val) => onChange(input.key, val)}

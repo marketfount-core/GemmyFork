@@ -1,4 +1,3 @@
-# server/app/api/payments.py
 import stripe
 import logging
 from fastapi import APIRouter, Depends, HTTPException, status, Request
@@ -22,10 +21,10 @@ def create_checkout_session(
     if request_data.product_type == "gold":
         price_id = settings.STRIPE_PRICE_ID_GOLD
         # Define how many credits this pack gives (Hardcoded for MVP, or dynamic based on price)
-        # For now, let's assume 1 unit of the Stripe Price = 20 Gold Credits
+        # For now, let's assume 1 unit of the Stripe Price = 25 Gold Credits
         # Ideally, you put this quantity in the metadata or map it here.
-        # Let's simplify: 1 Purchase = 20 Gold Credits (matches your Stripe setup)
-        credits_amount = 20 
+        # Let's simplify: 1 Purchase = 25 Gold Credits (matches your Stripe setup)
+        credits_amount = 25
     else:
         price_id = settings.STRIPE_PRICE_ID_SILVER
         credits_amount = 1000 # Silver default

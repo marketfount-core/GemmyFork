@@ -8,8 +8,8 @@ import { request as __request } from '../core/request';
 export class PartnersService {
     /**
      * Partner Callback
-     * Receives the finished result from a Partner's automation.
-     * Verifies signature, commits credits, records ledger, and updates Celery state.
+     * Receives the finished result.
+     * Includes FORENSIC LOGGING to debug signature mismatches.
      * @param jobId
      * @returns any Successful Response
      * @throws ApiError

@@ -2,6 +2,7 @@
 /* istanbul ignore file */
 /* tslint:disable */
 /* eslint-disable */
+import type { HelperProxyRequest } from '../models/HelperProxyRequest';
 import type { JobStatusResponse } from '../models/JobStatusResponse';
 import type { LeadProfilerRequest } from '../models/LeadProfilerRequest';
 import type { MarketPlaceResponse } from '../models/MarketPlaceResponse';
@@ -11,6 +12,27 @@ import type { CancelablePromise } from '../core/CancelablePromise';
 import { OpenAPI } from '../core/OpenAPI';
 import { request as __request } from '../core/request';
 export class AppsService {
+    /**
+     * Proxy App Helper
+     * Proxies a lightweight request to a Partner's Helper Webhook.
+     * Used for Dynamic Selects (e.g. "Get List of LinkedIn Pages").
+     * @param requestBody
+     * @returns any Successful Response
+     * @throws ApiError
+     */
+    public static proxyAppHelperAppsProxyHelperPost(
+        requestBody: HelperProxyRequest,
+    ): CancelablePromise<any> {
+        return __request(OpenAPI, {
+            method: 'POST',
+            url: '/apps/proxy-helper',
+            body: requestBody,
+            mediaType: 'application/json',
+            errors: {
+                422: `Validation Error`,
+            },
+        });
+    }
     /**
      * Get Marketplace
      * Fetches the list of all available apps and the user's entitlements.
@@ -97,6 +119,32 @@ export class AppsService {
         return __request(OpenAPI, {
             method: 'POST',
             url: '/test-task',
+            body: requestBody,
+            mediaType: 'application/json',
+            errors: {
+                422: `Validation Error`,
+            },
+        });
+    }
+    /**
+     * Dispatch Partner App
+     * The Universal Socket.
+     * Client sends Inputs -> Server relays to Partner via Webhook.
+     * @param appId
+     * @param requestBody
+     * @returns TaskResponse Successful Response
+     * @throws ApiError
+     */
+    public static dispatchPartnerAppAppsDispatchAppIdPost(
+        appId: string,
+        requestBody: Record<string, any>,
+    ): CancelablePromise<TaskResponse> {
+        return __request(OpenAPI, {
+            method: 'POST',
+            url: '/apps/dispatch/{app_id}',
+            path: {
+                'app_id': appId,
+            },
             body: requestBody,
             mediaType: 'application/json',
             errors: {

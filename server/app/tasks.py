@@ -4,108 +4,109 @@ import datetime
 import logging
 from urllib.parse import urlparse
 import google.generativeai as genai
+import httpx
+from celery.exceptions import Ignore
 from .celery_app import celery
 from .database import SessionLocal
 from . import crud
 from .config import settings
 from .services.google_search import search_google
 from .services.scraper import scrape_url
+from .utils.security_utils import generate_hmac_signature
+from .redis_client import sync_redis_client
 
 # Configure Gemini
 genai.configure(api_key=settings.GOOGLE_API_KEY)
 
 logger = logging.getLogger(__name__)
 
+# --- TASK 1: LEAD PROFILER (The AI Agent) ---
 @celery.task(bind=True)
 def run_lead_profiler_task(self, user_id_str: str, lead_full_name: str, company: str, industry: str = None, cost: int = 50):
     try:
         logger.info(f"Starting Profile Job for: {lead_full_name} @ {company} (Industry: {industry})")
 
-        # --- 1. THE EYES: Broad & Specific Search Vectors ---
+        # --- 1. THE EYES: Targeted Search Vectors ---
         all_results = []
         
-        # VECTOR A: THE PERSON (Broad LinkedIn Search)
+        # A. Identity
         q_person = f"site:linkedin.com/in/ \"{lead_full_name}\""
-        res_person = search_google(q_person, num_results=3)
-        all_results.extend(res_person)
+        all_results.extend(search_google(q_person, num_results=3))
 
-        # VECTOR B: THE CONNECTION (Person + Company)
+        # B. Connection
         q_connect = f"\"{lead_full_name}\" {company}"
-        res_connect = search_google(q_connect, num_results=3)
-        all_results.extend(res_connect)
+        all_results.extend(search_google(q_connect, num_results=3))
 
-        # VECTOR C: THOUGHT LEADERSHIP (Industry Context)
+        # C. Context
         if industry:
             q_thoughts = f"\"{lead_full_name}\" {industry} blog article"
-            res_thoughts = search_google(q_thoughts, num_results=3)
-            all_results.extend(res_thoughts)
+            all_results.extend(search_google(q_thoughts, num_results=2))
 
-        # VECTOR D: SOCIAL RADAR (For Social Box)
-        # Search for X, FB, Insta, YouTube
-        q_social = f"site:twitter.com OR site:x.com OR site:facebook.com OR site:instagram.com OR site:youtube.com \"{lead_full_name}\" \"{company}\""
-        res_social = search_google(q_social, num_results=4)
-        all_results.extend(res_social)
+        # D. Company Baseline
+        q_biz = f"\"{company}\" homepage services about"
+        all_results.extend(search_google(q_biz, num_results=3))
 
-        # VECTOR E: COMPANY CONTEXT
-        q_biz = f"\"{company}\" business news"
-        res_biz = search_google(q_biz, num_results=3)
-        all_results.extend(res_biz)
-
-        # --- 2. THE MULTI-PAGE DEEP DIVE ---
-        target_url_specific = None
-        target_url_root = None
+        # --- 2. THE DUAL-TARGET DEEP DIVE ---
+        url_company_truth = None
+        url_person_bio = None
         
-        company_clean = company.split(' ')[0].lower() # "marketfount"
+        company_clean = company.split(' ')[0].lower() 
 
         for res in all_results:
             link = res.get('link', '').lower()
-            if company_clean in link and not any(x in link for x in ['linkedin', 'facebook', 'instagram', 'twitter', 'youtube']):
-                if not target_url_specific:
-                    target_url_specific = res['link']
-                try:
-                    parsed = urlparse(res['link'])
-                    root = f"{parsed.scheme}://{parsed.netloc}"
-                    if root != target_url_specific: 
-                        target_url_root = root
-                except:
-                    pass
-                if target_url_specific and target_url_root:
+            if company_clean in link and not any(x in link for x in ['linkedin', 'facebook', 'twitter', 'instagram']):
+                if "/about" in link or link.count('/') <= 3: 
+                    url_company_truth = res['link']
+                    break
+        
+        for res in all_results:
+            link = res.get('link', '').lower()
+            title = res.get('title', '').lower()
+            if lead_full_name.lower() in title and link != url_company_truth:
+                if not any(x in link for x in ['linkedin', 'facebook']):
+                    url_person_bio = res['link']
                     break
 
         scraped_content = ""
-        if target_url_specific:
-            logger.info(f"Scraping Specific Page: {target_url_specific}")
-            content = scrape_url(target_url_specific)
-            scraped_content += f"\n--- CONTENT FROM: {target_url_specific} ---\n{content}\n"
-        if target_url_root:
-            logger.info(f"Scraping Root Page: {target_url_root}")
-            content = scrape_url(target_url_root)
-            scraped_content += f"\n--- CONTENT FROM: {target_url_root} ---\n{content}\n"
+        if url_company_truth:
+            logger.info(f"Scraping Company Baseline: {url_company_truth}")
+            content = scrape_url(url_company_truth)
+            scraped_content += f"\n=== SOURCE A: COMPANY BASELINE ({url_company_truth}) ===\n{content}\n"
+            
+        if url_person_bio:
+            logger.info(f"Scraping Person Context: {url_person_bio}")
+            content = scrape_url(url_person_bio)
+            scraped_content += f"\n=== SOURCE B: PERSON CONTEXT ({url_person_bio}) ===\n{content}\n"
 
-        # --- 3. THE BRAIN: Synthesis ---
+        # --- 3. THE BRAIN: Strict Synthesis ---
         search_context = json.dumps(all_results, indent=2)
         today_date = datetime.date.today().strftime("%B %d, %Y")
         
         model = genai.GenerativeModel('gemini-2.5-flash') 
         
         prompt = f"""
-        You are an elite B2B Intelligence Analyst.
+        You are a rigorous B2B Intelligence Analyst.
         
-        TARGET: {lead_full_name}
-        COMPANY: {company}
-        INDUSTRY: {industry or "Unknown"}
+        TARGET LEAD: {lead_full_name}
+        TARGET COMPANY: {company}
+        TARGET INDUSTRY: {industry or "Unknown"}
         DATE: {today_date}
         
-        DATA SOURCES:
+        --- DATA VAULT ---
+        SEARCH SNIPPETS:
         {search_context}
+        
+        DEEP SCRAPES:
         {scraped_content}
         
         --- INSTRUCTIONS ---
-        1. **IDENTITY:** Use LinkedIn snippets to find the Role. 
-        2. **SOCIAL:** Only include social links (Twitter, FB, etc.) if you are >80% sure they belong to THIS person at THIS company.
-        3. **STRATEGY:** Combine company news + personal posts to create "Ice Breakers".
-        
-        RETURN ONLY JSON matching this NESTED Schema:
+        1. **ESTABLISH COMPANY TRUTH FIRST:** Look at "SOURCE A". What does {company} *actually* do?
+        2. **SEGREGATE TIMELINE:** Determine if the Lead *currently* works there. 
+        3. **ROLE VERIFICATION:** Infer role from "SOURCE B".
+        4. **PAIN POINTS:** Based on Company Mission.
+        5. **CONFIDENCE:** Low (0-50) if no direct link. High (90-100) if explicit bio found.
+
+        RETURN JSON (Schema):
         {{
           "profile": {{
             "professional": {{
@@ -116,7 +117,7 @@ def run_lead_profiler_task(self, user_id_str: str, lead_full_name: str, company:
               "time_in_role": "..."
             }},
             "personal": {{
-              "linkedin_url": "...",
+              "linkedin_url": "...", 
               "twitter_url": "...",
               "facebook_url": "...",
               "instagram_url": "...",
@@ -127,13 +128,12 @@ def run_lead_profiler_task(self, user_id_str: str, lead_full_name: str, company:
               "ice_breaker": "...",
               "pain_points": ["..."],
               "key_insights": ["..."],
-              "confidence_score": 85
+              "confidence_score": 0
             }}
           }}
         }}
         """
 
-        # Retry Loop
         max_retries = 2
         final_json = None
         
@@ -149,7 +149,6 @@ def run_lead_profiler_task(self, user_id_str: str, lead_full_name: str, company:
                     raise ValueError("Failed to generate valid JSON.")
                 prompt += f"\n\nERROR: Invalid JSON. Fix this error: {parse_error}"
 
-        # Ledger Commit
         db = SessionLocal()
         try:
             crud.commit_credits(db, user_id_str, cost)
@@ -166,3 +165,76 @@ def run_lead_profiler_task(self, user_id_str: str, lead_full_name: str, company:
         finally:
             db.close()
         raise e
+
+
+# --- TASK 2: PARTNER WEBHOOK PROXY (The Gateway) ---
+@celery.task(bind=True)
+def run_webhook_app_task(self, user_id_str: str, app_id_str: str, inputs: dict, cost: int):
+    """
+    The "Gateway" Task.
+    1. Looks up the App's webhook URL and Partner's Secret.
+    2. Sends the signed request to the Partner.
+    3. Saves job metadata to Redis.
+    4. Suspends itself (does NOT return success yet).
+    """
+    db = SessionLocal()
+    try:
+        # 1. Get App & Partner Details
+        app = crud.get_app_by_id(db, app_id_str)
+        if not app or not app.webhook_url:
+            raise ValueError("App not configured for webhook execution.")
+            
+        partner = app.partner
+        if not partner:
+            raise ValueError("App has no associated partner.")
+
+        # 2. Prepare Payload
+        payload = {
+            "job_id": self.request.id,
+            "user_id": user_id_str,
+            "inputs": inputs,
+            "timestamp": time.time()
+        }
+        
+        # 3. Serialize and Sign Payload
+        payload_json_str = json.dumps(payload) 
+        signature = generate_hmac_signature(partner.webhook_signing_secret, payload_json_str)
+        
+        # 4. Send to Partner
+        with httpx.Client(timeout=10.0) as client:
+            response = client.post(
+                app.webhook_url,
+                content=payload_json_str, # Send the string we just signed
+                headers={
+                    "X-MarketFount-Signature": signature,
+                    "Content-Type": "application/json"
+                }
+            )
+            response.raise_for_status()
+
+        # 5. Save Metadata to Redis
+        job_meta = {
+            "user_id": user_id_str,
+            "app_id": app_id_str,
+            "partner_id": str(partner.id),
+            "cost": cost,
+            "secret": partner.webhook_signing_secret 
+        }
+        sync_redis_client.setex(f"job_meta:{self.request.id}", 86400, json.dumps(job_meta))
+
+        # 6. Suspend Task
+        self.update_state(state='PARTNER_PROCESSING', meta={'status': 'Waiting for Partner...'})
+        raise Ignore()
+
+    except Ignore:
+        # This is expected behavior. Do NOT refund. Do NOT log error.
+        # Just let Celery handle the suspension.
+        raise
+
+    except Exception as e:
+        logger.error(f"Webhook Task Failed: {e}")
+        # Refund immediately on ACTUAL failure
+        crud.release_pending_credits(db, user_id_str, cost)
+        raise e
+    finally:
+        db.close()

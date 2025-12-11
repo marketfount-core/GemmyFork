@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 from ..database import get_db
 from .. import crud, models
 from ..redis_client import redis_client
-from ..utils.security_utils import verify_hmac_signature
+from ..utils.security_utils import verify_hmac_signature, generate_hmac_signature
 from ..celery_app import celery
 
 router = APIRouter()
@@ -15,42 +15,46 @@ logger = logging.getLogger(__name__)
 async def partner_callback(job_id: str, request: Request, db: Session = Depends(get_db)):
     """
     Receives the finished result from a Partner's automation.
-    Verifies signature, commits credits, records ledger, and updates Celery state.
+    Production Version: Secure, Clean Logging.
     """
-    # 1. Retrieve Job Metadata from Redis
-    meta_json = redis_client.get(f"job_meta:{job_id}")
+    # 1. Retrieve Job Metadata
+    meta_json = await redis_client.get(f"job_meta:{job_id}")
     if not meta_json:
-        logger.warning(f"Callback received for unknown or expired job: {job_id}")
+        logger.warning(f"Callback received for unknown job: {job_id}")
         raise HTTPException(status_code=404, detail="Job not found or expired")
     
     meta = json.loads(meta_json)
     
-    # 2. Get Payload & Signature
+    # 2. Get Raw Body & Signature
     try:
-        payload = await request.json()
+        raw_body = await request.body()
+        body_bytes = raw_body # Pass raw bytes to verifier (permissive check handles stripping)
+        received_signature = request.headers.get("X-MarketFount-Signature")
     except Exception:
-        raise HTTPException(status_code=400, detail="Invalid JSON")
+        raise HTTPException(status_code=400, detail="Read error")
         
-    signature = request.headers.get("X-MarketFount-Signature")
-    
     # 3. Verify Signature (Security Gate)
-    if not verify_hmac_signature(meta['secret'], payload, signature):
+    # RESTORED: Read secret from Redis/DB metadata
+    if not verify_hmac_signature(meta['secret'], body_bytes, received_signature):
         logger.error(f"Invalid signature for job {job_id}")
         raise HTTPException(status_code=403, detail="Invalid signature")
 
-    # 4. Process Result
+    # 4. Parse JSON
+    try:
+        payload = json.loads(body_bytes)
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid JSON body")
+
+    # 5. Process Result
     app_status = payload.get("status")
     result_data = payload.get("result")
     
     if app_status == "success":
-        # A. Commit Credits (Charge User)
         crud.commit_credits(db, meta['user_id'], meta['cost'])
         
-        # B. Record Ledger Entry (Pay Partner)
-        # Calculate splits (e.g. 10% platform fee)
-        # Note: We store values in 'credits' for now.
+        # Record Ledger
         gross = meta['cost']
-        fee = int(gross * 0.10) # 10% Fee
+        fee = int(gross * 0.10)
         net = gross - fee
         
         ledger_entry = models.PartnerLedger(
@@ -64,18 +68,12 @@ async def partner_callback(job_id: str, request: Request, db: Session = Depends(
         db.add(ledger_entry)
         db.commit()
         
-        # C. Wake Up Client (Update Celery State)
-        # We manually write the SUCCESS state to the Celery backend
+        # Update Celery
         task = celery.AsyncResult(job_id)
-        # This is the magic that tells useJobManager "It's done!"
-        task.backend.store_result(
-            job_id,
-            result=result_data,
-            state='SUCCESS'
-        )
+        task.backend.store_result(job_id, result=result_data, state='SUCCESS')
+        logger.info(f"Job {job_id} completed successfully via callback.")
         
     else:
-        # Failure Case
         crud.release_pending_credits(db, meta['user_id'], meta['cost'])
         
         task = celery.AsyncResult(job_id)
@@ -84,8 +82,9 @@ async def partner_callback(job_id: str, request: Request, db: Session = Depends(
             result=payload.get("error", "Partner job failed"),
             state='FAILED'
         )
+        logger.warning(f"Job {job_id} failed via callback.")
 
-    # Cleanup Redis
-    redis_client.delete(f"job_meta:{job_id}")
+    # Cleanup
+    await redis_client.delete(f"job_meta:{job_id}")
     
     return {"status": "accepted"}

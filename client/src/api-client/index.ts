@@ -12,6 +12,7 @@ export type { AdminCreditResponse } from './models/AdminCreditResponse';
 export type { AppDetails } from './models/AppDetails';
 export type { CheckoutSessionCreate } from './models/CheckoutSessionCreate';
 export type { CheckoutSessionResponse } from './models/CheckoutSessionResponse';
+export type { HelperProxyRequest } from './models/HelperProxyRequest';
 export type { HTTPValidationError } from './models/HTTPValidationError';
 export type { JobStatusResponse } from './models/JobStatusResponse';
 export type { LeadProfilerRequest } from './models/LeadProfilerRequest';

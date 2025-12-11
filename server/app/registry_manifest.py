@@ -6,7 +6,6 @@ class AppDefinition(BaseModel):
     name: str
     description: str
     silver_credits_per_run: int
-    # NEW: Gold Price (Unlock Cost)
     price_gold: int = 0 
     version: str
     min_client_version: str

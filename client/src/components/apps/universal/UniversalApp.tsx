@@ -6,7 +6,7 @@ import { UniversalForm } from './UniversalForm';
 import { UniversalResult } from './UniversalResult';
 import type { AppRecipe } from '@/types/universal-app.types';
 import { useAuth } from '@/contexts/AuthContext';
-import { OpenAPI } from '@/api-client';
+import { OpenAPI, AppsService } from '@/api-client';
 
 interface UniversalAppProps {
   sessionId: string;
@@ -32,9 +32,25 @@ export function UniversalApp({ sessionId, setActiveView, recipe }: UniversalAppP
     setFormError(null);
 
     try {
-      // We manually fetch because the generated client doesn't know this endpoint yet
+      // Use the generated client (Robust)
       const runDynamicJob = async () => {
-        // Construct URL
+        // We know the endpoint is /apps/dispatch/{id}, so we can use the specific service method
+        // instead of a raw fetch.
+        
+        // CASE A: If the recipe endpoint matches our dispatch route
+        if (recipe.action.endpoint.includes('/apps/dispatch/')) {
+            // Extract App ID from the endpoint URL
+            const targetAppId = recipe.action.endpoint.split('/').pop() || recipe.id;
+            
+            // Call the generated method
+            return await AppsService.dispatchPartnerAppAppsDispatchAppIdPost(
+                targetAppId, 
+                formData // Pass the raw JSON object
+            );
+        }
+        
+        // CASE B: Fallback to raw fetch for legacy/custom endpoints
+        // (Keep your existing manual fetch code here as a fallback)
         const baseUrl = OpenAPI.BASE || import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
         const url = `${baseUrl}${recipe.action.endpoint}`;
 
@@ -90,7 +106,8 @@ export function UniversalApp({ sessionId, setActiveView, recipe }: UniversalAppP
       // A. Render Dynamic Form
       renderInputForm={() => (
         <>
-          <UniversalForm 
+          <UniversalForm
+            appId={recipe.id}
             inputs={recipe.inputs}
             values={formData}
             onChange={(key, val) => setFormData(prev => ({ ...prev, [key]: val }))}

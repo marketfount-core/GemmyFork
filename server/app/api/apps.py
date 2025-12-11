@@ -1,18 +1,77 @@
+import httpx
 import logging
+import time
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from celery.result import AsyncResult
-from pydantic import BaseModel
+from pydantic import BaseModel, HttpUrl
+from ..utils.security_utils import generate_hmac_signature
 from .. import crud, schemas, models, credit_service
 from ..database import get_db
 from ..dependencies import get_current_user
 from ..config import settings
 from ..celery_app import celery as celery_app
 from fastapi import Body
+from typing import Dict, Any
 
 from ..tasks import run_lead_profiler_task
 
 router = APIRouter()
+
+# --- HELPER PROXY (Dynamic Selects) ---
+
+class HelperProxyRequest(BaseModel):
+    app_id: str
+    target_url: str
+    context: Dict[str, Any] = {} # e.g. { "cookie": "..." }
+
+@router.post("/apps/proxy-helper", tags=["Apps"])
+def proxy_app_helper(
+    request: HelperProxyRequest,
+    current_user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """
+    Proxies a lightweight request to a Partner's Helper Webhook.
+    Used for Dynamic Selects (e.g. "Get List of LinkedIn Pages").
+    """
+    # 1. Verify App & Partner
+    app = crud.get_app_by_id(db, request.app_id)
+    if not app or not app.partner:
+        raise HTTPException(status_code=404, detail="App or Partner not found")
+
+    # 2. Prepare Payload for Partner
+    payload = {
+        "user_id": str(current_user.id),
+        "context": request.context,
+        "timestamp": time.time()
+    }
+
+    # 3. Sign Request (Security)
+    # We use the Partner's Secret so they know this inquiry is authorized by us
+    signature = generate_hmac_signature(app.partner.webhook_signing_secret, payload)
+
+    # 4. Forward to Partner
+    try:
+        with httpx.Client(timeout=5.0) as client:
+            response = client.post(
+                request.target_url,
+                json=payload,
+                headers={
+                    "X-MarketFount-Signature": signature,
+                    "Content-Type": "application/json"
+                }
+            )
+            response.raise_for_status()
+            
+            # Partner MUST return a list of {label, value}
+            return response.json()
+            
+    except httpx.HTTPStatusError as e:
+        # Pass through the partner's error message if possible
+        raise HTTPException(status_code=e.response.status_code, detail="Partner helper failed")
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=f"Proxy failed: {e}")
 
 # --- PURCHASE APP (Gold Credits) ---
 @router.post("/apps/{app_id}/purchase", status_code=201, tags=["Store"])
@@ -186,4 +245,51 @@ def get_job_status(job_id: str):
 @router.post("/test-task", response_model=schemas.TaskResponse, status_code=202, tags=["Apps"])
 def run_test_task(request: schemas.TaskRequest):
     task = simple_test_task.delay(request.x, request.y)
+    return schemas.TaskResponse(job_id=task.id, status="Queued")
+
+# --- GENERIC PARTNER DISPATCHER ---
+
+@router.post("/apps/dispatch/{app_id}", response_model=schemas.TaskResponse, tags=["Apps"])
+def dispatch_partner_app(
+    app_id: str,
+    inputs: Dict[str, Any], # Accepts dynamic JSON payload
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user)
+):
+    """
+    The Universal Socket. 
+    Client sends Inputs -> Server relays to Partner via Webhook.
+    """
+    # 1. Get App Configuration
+    app = crud.get_app_by_id(db, app_id)
+    if not app:
+        raise HTTPException(status_code=404, detail="App not found")
+        
+    if not app.partner_id or not app.webhook_url:
+        raise HTTPException(status_code=400, detail="This is not a configured Partner App.")
+
+    # 2. Check & Reserve Silver Credits
+    # Use the app's defined cost
+    cost = app.silver_credits_per_run
+    
+    try:
+        # We reuse our existing credit service logic
+        # Note: Ensure credit_service is imported as 'credit_service'
+        credit_service.reserve_credits(db, current_user.id, app.id)
+    except credit_service.InsufficientCreditsError as e:
+        raise HTTPException(status_code=402, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Error reserving credits: {e}")
+
+    # 3. Dispatch the Proxy Task
+    # This sends the data to the Partner's server (e.g., n8n)
+    from ..tasks import run_webhook_app_task
+    
+    task = run_webhook_app_task.delay(
+        user_id_str=str(current_user.id),
+        app_id_str=str(app.id),
+        inputs=inputs,
+        cost=cost
+    )
+    
     return schemas.TaskResponse(job_id=task.id, status="Queued")
