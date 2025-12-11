@@ -189,6 +189,32 @@ def commit_credits(db: Session, user_id: str, amount: int):
         db.rollback()
         raise e
     
+def add_gold_credits_to_user(db: Session, user_id: str, amount: int):
+    """
+    Atomically adds Gold Credits (Licenses) to a user's balance.
+    """
+    if amount <= 0:
+        raise ValueError("Amount must be positive.")
+    
+    try:
+        user = db.query(models.User).filter(models.User.id == user_id).with_for_update().one_or_none()
+        if not user:
+            raise ValueError(f"User {user_id} not found.")
+            
+        # Handle NULL case for old users
+        if user.gold_credits is None:
+            user.gold_credits = 0
+            
+        user.gold_credits += amount
+        
+        db.add(user)
+        db.commit()
+        db.refresh(user)
+        return user
+    except Exception as e:
+        db.rollback()
+        raise e
+    
 # --- GET APP BY ID ---
 def get_app_by_id(db: Session, app_id: str):
     return db.query(models.App).filter(models.App.id == app_id).one_or_none()

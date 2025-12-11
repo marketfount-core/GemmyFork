@@ -133,7 +133,8 @@ class CheckoutSessionCreate(BaseModel):
     We will add 'price_id' here in the future if we support
     multiple products, but for now, the default is fine.
     """
-    pass # No fields needed yet
+    # 'silver' or 'gold'
+    product_type: str = "silver"
 
 class CheckoutSessionResponse(BaseModel):
     """

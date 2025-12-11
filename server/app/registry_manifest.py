@@ -20,8 +20,8 @@ APP_MANIFEST: List[AppDefinition] = [
         name="Lead Profiler",
         description="Generate a comprehensive sales dossier including time-in-role, pain points, and strategic advice.",
         silver_credits_per_run=50,
-        price_gold=0, # Free to unlock for now
-        version="1.2.0",
+        price_gold=25, # Free to unlock for now
+        version="1.2.1",
         min_client_version="1.0.0",
         
         # THE RECIPE (Keep your existing JSON here)

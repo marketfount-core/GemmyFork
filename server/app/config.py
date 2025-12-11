@@ -38,7 +38,8 @@ class Settings(BaseSettings):
     # --- Stripe Payments ---
     STRIPE_API_KEY: str
     STRIPE_WEBHOOK_SECRET: str
-    STRIPE_PRICE_ID: str # The default price for 100 Silver Credits
+    STRIPE_PRICE_ID_SILVER: str # 1000 Silver Credits
+    STRIPE_PRICE_ID_GOLD: str # 20 Gold Credits
     CLIENT_URL: str # Base URL of the client (e.g., http://localhost:5173)
 
     model_config = SettingsConfigDict(

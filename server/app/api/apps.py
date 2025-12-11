@@ -8,10 +8,75 @@ from ..database import get_db
 from ..dependencies import get_current_user
 from ..config import settings
 from ..celery_app import celery as celery_app
+from fastapi import Body
 
 from ..tasks import run_lead_profiler_task
 
 router = APIRouter()
+
+# --- PURCHASE APP (Gold Credits) ---
+@router.post("/apps/{app_id}/purchase", status_code=201, tags=["Store"])
+def purchase_app(
+    app_id: str,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user)
+):
+    """
+    Unlocks a Premium App in exchange for Gold Credits.
+    """
+    # 1. Get App
+    app = crud.get_app_by_id(db, app_id)
+    if not app:
+        raise HTTPException(status_code=404, detail="App not found")
+        
+    if app.price_gold <= 0:
+        raise HTTPException(status_code=400, detail="This app is free. No purchase required.")
+
+    # 2. Check if already owned
+    existing_license = db.query(models.UserAppLicense).filter(
+        models.UserAppLicense.user_id == current_user.id,
+        models.UserAppLicense.app_id == app.id
+    ).first()
+    
+    if existing_license:
+        # Idempotent success: You already own it, no charge.
+        return {"status": "success", "message": "Already owned"}
+
+    # 3. Check Balance
+    if current_user.gold_credits < app.price_gold:
+        raise HTTPException(
+            status_code=402, 
+            detail=f"Insufficient Gold Credits. Required: {app.price_gold}, Available: {current_user.gold_credits}"
+        )
+
+    # 4. Process Transaction (Atomic)
+    try:
+        # Deduct Gold
+        current_user.gold_credits -= app.price_gold
+        
+        # Issue License
+        new_license = models.UserAppLicense(
+            user_id=current_user.id,
+            app_id=app.id,
+            price_paid_gold=app.price_gold
+        )
+        db.add(new_license)
+        
+        # TODO: Record "Partner Royalty" ledger entry here if we split Gold revenue
+        
+        db.commit()
+        db.refresh(current_user)
+        
+        return {
+            "status": "success", 
+            "new_balance": current_user.gold_credits,
+            "license_id": str(new_license.id)
+        }
+        
+    except Exception as e:
+        db.rollback()
+        logging.error(f"Purchase failed for user {current_user.id}: {e}")
+        raise HTTPException(status_code=500, detail="Transaction failed")
 
 # --- MARKETPLACE ---
 @router.get("/apps/MarketPlace", response_model=schemas.MarketPlaceResponse, tags=["Apps"])

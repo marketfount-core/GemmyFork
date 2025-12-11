@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Loader2 } from 'lucide-react';
 import type { AppInput } from '@/types/universal-app.types';
 import { AuthBridge } from './AuthBridge';
+import { DynamicSelect } from './DynamicSelect';
 
 interface UniversalFormProps {
   inputs: AppInput[];
@@ -42,8 +43,19 @@ export function UniversalForm({
                 onConnect={(token) => onChange(input.key, token)}
               />
             ) : 
-            
-            /* Case B: Standard Text Inputs (EXISTING) */
+            /* Case B: Dynamic Select */
+            input.type === 'dynamic_select' ? (
+              <DynamicSelect
+                label={input.label}
+                value={values[input.key] || ''}
+                onChange={(val) => onChange(input.key, val)}
+                dataSource={input.data_source!}
+                // Look up the value of the dependency field (e.g. the cookie)
+                dependencyValue={input.dependency ? values[input.dependency] : undefined}
+                disabled={isSubmitting}
+              />
+            ) :
+            /* Case C: Standard Text Inputs */
             input.type === 'text' || input.type === 'email' || input.type === 'number' ? (
               <Input
                 id={input.key}
@@ -55,7 +67,7 @@ export function UniversalForm({
                 disabled={isSubmitting}
               />
             ) : (
-              /* Case C: Fallback */
+              /* Case D: Fallback */
               <div className="text-red-500 text-xs">Unsupported input type: {input.type}</div>
             )}
           </div>

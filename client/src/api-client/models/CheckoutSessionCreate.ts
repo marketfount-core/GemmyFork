@@ -8,5 +8,6 @@
  * multiple products, but for now, the default is fine.
  */
 export type CheckoutSessionCreate = {
+    product_type?: string;
 };
 

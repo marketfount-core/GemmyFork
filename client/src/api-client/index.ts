@@ -31,4 +31,5 @@ export { AppsService } from './services/AppsService';
 export { AuthService } from './services/AuthService';
 export { PartnersService } from './services/PartnersService';
 export { PaymentsService } from './services/PaymentsService';
+export { StoreService } from './services/StoreService';
 export { UsersService } from './services/UsersService';
