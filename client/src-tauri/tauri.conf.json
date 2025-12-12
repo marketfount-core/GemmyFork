@@ -27,6 +27,7 @@
       "img-src": ["'self'", "data:"]
       },
     "capabilities": [
+      "default",
     {
       "identifier": "fs-hubs-capability",
       "description": "Provides file system access for the Hubs feature.",
@@ -152,7 +153,7 @@
             "$HOME/OneDrive/Documents/MarketFount Dynamics/**"
           ]
         },
-        "keyring:default",
+        "keychain:default",
         "store:default",
         "core:path:default",
         "sql:default",

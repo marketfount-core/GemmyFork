@@ -1,6 +1,7 @@
 import httpx
 import logging
 import time
+import json
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from celery.result import AsyncResult
@@ -82,6 +83,7 @@ def purchase_app(
 ):
     """
     Unlocks a Premium App in exchange for Gold Credits.
+    Now includes PARTNER LEDGER recording (Fixes "Gold Theft" vulnerability).
     """
     # 1. Get App
     app = crud.get_app_by_id(db, app_id)
@@ -121,7 +123,23 @@ def purchase_app(
         )
         db.add(new_license)
         
-        # TODO: Record "Partner Royalty" ledger entry here if we split Gold revenue
+        # --- LEDGER RECORDING ---
+        if app.partner_id:
+            gross = app.price_gold
+            fee = int(gross * 0.10) # 10% Platform Fee
+            net = gross - fee
+            
+            ledger_entry = models.PartnerLedger(
+                partner_id=app.partner_id,
+                job_id=f"LICENSE-{new_license.id}", # Unique ID for this purchase
+                app_id=app.id,
+                gross_credits=gross,
+                marketfount_fee_credits=fee,
+                net_partner_credits=net,
+                is_settled=False
+            )
+            db.add(ledger_entry)
+        # ----------------------------------------
         
         db.commit()
         db.refresh(current_user)
@@ -202,22 +220,16 @@ def cancel_job(
         )
 
     # 2. Revoke the task (Kill it)
-    # terminate=True kills the worker process if it's currently executing
     task_result.revoke(terminate=True)
     
     # 3. Refund Credits
-    # We assume a fixed cost for now or retrieve it from a 'Job' table if we had one.
-    # For MVP, we refund the standard Lead Profiler cost (100).
-    # FUTURE: Store 'cost' in Redis/DB alongside job_id to support variable costs.
     REFUND_AMOUNT = 100
     
     try:
-        # We use the new function to move Pending -> Available
         crud.release_pending_credits(db, str(current_user.id), REFUND_AMOUNT)
         logging.info(f"Job {job_id} cancelled. {REFUND_AMOUNT} credits released from pending.")
     except Exception as e:
         logging.error(f"Failed to release credits for job {job_id}: {e}")
-        # We still return 'Cancelled' status, but log the critical error
     
     return schemas.JobStatusResponse(job_id=job_id, status="CANCELLED", result="Job cancelled by user.")
 
@@ -244,10 +256,37 @@ def get_job_status(job_id: str):
 # --- TEST TASK (Preserved for Dev) ---
 @router.post("/test-task", response_model=schemas.TaskResponse, status_code=202, tags=["Apps"])
 def run_test_task(request: schemas.TaskRequest):
+    from ..tasks import simple_test_task # Import here to avoid circular
     task = simple_test_task.delay(request.x, request.y)
     return schemas.TaskResponse(job_id=task.id, status="Queued")
 
 # --- GENERIC PARTNER DISPATCHER ---
+
+def validate_dispatch_inputs(app_ui_def: dict, inputs: dict):
+    """
+    Security check for partner payloads.
+    1. Size Limit (Prevent DoS)
+    2. Schema Validation (Prevent garbage data)
+    """
+    # 1. Size Check (100KB Limit)
+    try:
+        input_str = json.dumps(inputs)
+        if len(input_str.encode('utf-8')) > 102400: # 100KB
+            raise HTTPException(status_code=413, detail="Payload too large (Max 100KB). Use File Inputs for large data.")
+    except TypeError:
+        raise HTTPException(status_code=400, detail="Invalid input format.")
+
+    # 2. Schema Check
+    if not app_ui_def:
+        return # Legacy apps or no schema defined
+        
+    defined_inputs = app_ui_def.get('inputs', [])
+    for inp in defined_inputs:
+        key = inp.get('key')
+        required = inp.get('required', False)
+        
+        if required and key not in inputs:
+             raise HTTPException(status_code=400, detail=f"Missing required input field: '{key}'")
 
 @router.post("/apps/dispatch/{app_id}", response_model=schemas.TaskResponse, tags=["Apps"])
 def dispatch_partner_app(
@@ -259,6 +298,7 @@ def dispatch_partner_app(
     """
     The Universal Socket. 
     Client sends Inputs -> Server relays to Partner via Webhook.
+    Now secured with Input Validation and Payload Limits.
     """
     # 1. Get App Configuration
     app = crud.get_app_by_id(db, app_id)
@@ -268,13 +308,14 @@ def dispatch_partner_app(
     if not app.partner_id or not app.webhook_url:
         raise HTTPException(status_code=400, detail="This is not a configured Partner App.")
 
+    # --- SECURITY: INPUT VALIDATION ---
+    validate_dispatch_inputs(app.ui_definition, inputs)
+    # ----------------------------------
+
     # 2. Check & Reserve Silver Credits
-    # Use the app's defined cost
     cost = app.silver_credits_per_run
     
     try:
-        # We reuse our existing credit service logic
-        # Note: Ensure credit_service is imported as 'credit_service'
         credit_service.reserve_credits(db, current_user.id, app.id)
     except credit_service.InsufficientCreditsError as e:
         raise HTTPException(status_code=402, detail=str(e))
@@ -282,7 +323,6 @@ def dispatch_partner_app(
         raise HTTPException(status_code=500, detail=f"Error reserving credits: {e}")
 
     # 3. Dispatch the Proxy Task
-    # This sends the data to the Partner's server (e.g., n8n)
     from ..tasks import run_webhook_app_task
     
     task = run_webhook_app_task.delay(

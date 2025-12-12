@@ -2,9 +2,10 @@ import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { WebviewWindow } from '@tauri-apps/api/webviewWindow';
 import { CheckCircle2, Key, Loader2, ExternalLink, XCircle } from 'lucide-react';
+import { invoke } from '@tauri-apps/api/core';
 
 interface AuthBridgeProps {
-  provider: string; // e.g., 'linkedin', 'google'
+  provider: string; // e.g., 'linkedin'
   label: string;
   onConnect: (token: string) => void;
   isConnected: boolean;
@@ -18,86 +19,53 @@ export function AuthBridge({ provider, label, onConnect, isConnected }: AuthBrid
     setIsAuthenticating(true);
     setError(null);
 
-    // 1. Configuration Strategy
-    // In a future update, this configuration could move to a separate config file
-    // to support more providers dynamically.
-    let loginUrl = '';
-    
-    switch (provider) {
-        case 'linkedin':
-            loginUrl = 'https://www.linkedin.com/login';
-            break;
-        default:
-            setError(`Provider '${provider}' is not currently supported.`);
-            setIsAuthenticating(false);
-            return;
-    }
-
     try {
-        // 2. Open the Secure Auth Window
-        // This isolates the login session from the main app context.
-        const authWindow = new WebviewWindow('auth-bridge', {
-            url: loginUrl,
-            title: `Connect ${label}`,
-            width: 800,
-            height: 600,
+        // 1. Create the Login Window
+        // This opens a clean browser instance isolated to our app
+        const authWindow = new WebviewWindow('auth-login', {
+            url: 'https://www.linkedin.com/login',
+            title: 'Log in to LinkedIn',
+            width: 500,
+            height: 700,
             alwaysOnTop: true,
             focus: true,
         });
 
-        // 3. Monitor for Closure
-        // If the user closes the window manually, we reset the state.
+        // 2. Poll for the Cookie
+        // We check our own internal storage every 2 seconds
+        const checkInterval = setInterval(async () => {
+            try {
+                // Call Rust: "Did you find a cookie in my internal storage yet?"
+                const cookie = await invoke<string>('extract_linkedin_cookie');
+                
+                if (cookie) {
+                    clearInterval(checkInterval);
+                    await authWindow.close(); // Success! Close the window
+                    onConnect(cookie);
+                    setIsAuthenticating(false);
+                }
+            } catch (err) {
+                // "Not found yet" is normal, just keep waiting
+            }
+        }, 2000);
+
+        // 3. Handle Closure (User gave up)
         authWindow.once('tauri://close-requested', () => {
+            clearInterval(checkInterval);
             setIsAuthenticating(false);
         });
 
-        // 4. Capture the Session (Simulation for MVP)
-        // CRITICAL NOTE: In the full production release, this block will be replaced
-        // by a call to the Rust backend (e.g., `invoke('get_cookie', { domain: 'linkedin.com' })`)
-        // to securely extract the HttpOnly cookies.
-        //
-        // For this Concierge MVP phase, we simulate a successful login after a delay
-        // to allow the user to perform the manual login in the pop-up.
-        
-        const CHECK_INTERVAL_MS = 5000; // Check every 5 seconds
-        const MAX_ATTEMPTS = 12; // Timeout after 1 minute
-
-        let attempts = 0;
-        const checkInterval = setInterval(async () => {
-            attempts++;
-            
-            // In a real scenario, we would check if the window URL has redirected to the feed
-            // or if the cookie store has the 'li_at' cookie.
-            // Here we assume success if the window is still open after user interaction time.
-            
-            // SIMULATION: If we were real, we'd grab the token here.
-            // We generate a secure-looking placeholder token to prove the data flow works.
-            const mockToken = `li_at_secure_${crypto.randomUUID()}`;
-            
-            if (mockToken) {
-                clearInterval(checkInterval);
-                await authWindow.close();
-                onConnect(mockToken);
-                setIsAuthenticating(false);
-            } else if (attempts >= MAX_ATTEMPTS) {
-                clearInterval(checkInterval);
-                await authWindow.close();
-                setError("Authentication timed out. Please try again.");
-                setIsAuthenticating(false);
-            }
-        }, CHECK_INTERVAL_MS);
-
     } catch (err) {
-        console.error("Failed to open auth window:", err);
-        setError("Failed to launch authentication window.");
+        console.error("Failed to launch auth window:", err);
+        setError("Could not open login window.");
         setIsAuthenticating(false);
     }
   };
 
   const handleDisconnect = (e: React.MouseEvent) => {
-    e.stopPropagation(); // Prevent bubbling issues
+    e.stopPropagation();
     if (window.confirm(`Are you sure you want to disconnect your ${label} account?`)) {
-        onConnect(''); // Clear the token
+        onConnect('');
     }
   };
 
@@ -143,7 +111,7 @@ export function AuthBridge({ provider, label, onConnect, isConnected }: AuthBrid
         
         <div className="flex flex-col items-start">
             <span className="font-medium text-sm">
-                {isAuthenticating ? 'Connecting...' : `Connect ${label}`}
+                {isAuthenticating ? 'Waiting for login...' : `Connect ${label}`}
             </span>
         </div>
         

@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 from ..database import get_db
 from .. import crud, models
 from ..redis_client import redis_client
-from ..utils.security_utils import verify_hmac_signature, generate_hmac_signature
+from ..utils.security_utils import verify_hmac_signature, generate_hmac_signature, verify_timestamp
 from ..celery_app import celery
 
 router = APIRouter()
@@ -44,6 +44,27 @@ async def partner_callback(job_id: str, request: Request, db: Session = Depends(
         payload = json.loads(body_bytes)
     except Exception:
         raise HTTPException(status_code=400, detail="Invalid JSON body")
+
+    # --- SECURITY: REPLAY PROTECTION (NEW) ---
+    # We verify the timestamp exists and is fresh.
+    # Note: Make.com/Partners MUST send a 'timestamp' field in their response JSON.
+    req_timestamp = payload.get("timestamp")
+    
+    if req_timestamp is None:
+        # For backward compatibility during migration, we might log a warning instead of failing.
+        # But for strict security, we fail.
+        logger.warning(f"Job {job_id} rejected: Missing timestamp.")
+        raise HTTPException(status_code=400, detail="Missing timestamp in payload")
+    
+    # Ensure timestamp is a float/int (handle string inputs if necessary)
+    try:
+        ts_float = float(req_timestamp)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid timestamp format")
+
+    if not verify_timestamp(ts_float):
+        logger.warning(f"Job {job_id} rejected: Stale timestamp ({req_timestamp}). Potential Replay Attack.")
+        raise HTTPException(status_code=403, detail="Request expired (Replay Protection)")
 
     # 5. Process Result
     app_status = payload.get("status")

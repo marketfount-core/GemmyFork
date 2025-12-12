@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, useEffect } from 'react';
 import type { ReactNode } from 'react';
-import { setPassword, getPassword, deletePassword } from 'tauri-plugin-keyring-api';
+import { saveItem, getItem, removeItem } from 'tauri-plugin-keychain';
 // Import from the specific generated folders
 import { OpenAPI } from '../api-client/core/OpenAPI';
 import { AuthService } from '../api-client/services/AuthService';
@@ -35,9 +35,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const tryRefreshSession = async () => {
       try {
         // Check the secure keyring for a refresh token
-        const storedRefreshToken = await getPassword(
-          KEYRING_SERVICE,
-          REFRESH_TOKEN_ACCOUNT,
+        const storedRefreshToken = await getItem(
+          REFRESH_TOKEN_ACCOUNT
         );
 
         if (!storedRefreshToken) {
@@ -55,10 +54,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         OpenAPI.TOKEN = response.access_token; // Set for all future API calls
 
         // Store new refresh token securely
-        await setPassword(
-          KEYRING_SERVICE,
+        await saveItem(
           REFRESH_TOKEN_ACCOUNT,
-          response.refresh_token,
+          response.refresh_token
         );
       } catch (error) {
         // Failure means the refresh token is invalid or expired.
@@ -67,7 +65,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
         try {
           // Attempt to clear any lingering invalid token
-          await deletePassword(KEYRING_SERVICE, REFRESH_TOKEN_ACCOUNT);
+          await removeItem(REFRESH_TOKEN_ACCOUNT);
         } catch (deleteError) {
           console.error('Failed to delete refresh token:', deleteError);
         }
@@ -89,10 +87,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     OpenAPI.TOKEN = response.access_token;
 
     // Store refresh token securely in the OS keychain
-    await setPassword(
-      KEYRING_SERVICE,
+    await saveItem(
       REFRESH_TOKEN_ACCOUNT,
-      response.refresh_token,
+      response.refresh_token
     );
   };
 
@@ -102,7 +99,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     OpenAPI.TOKEN = undefined;
 
     // Remove the refresh token from the OS keychain
-    await deletePassword(KEYRING_SERVICE, REFRESH_TOKEN_ACCOUNT);
+    await removeItem(REFRESH_TOKEN_ACCOUNT);
   };
 
   const value = {

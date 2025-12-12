@@ -2,9 +2,28 @@ import hmac
 import hashlib
 import json
 import logging
+import time
 from typing import Union
 
 logger = logging.getLogger(__name__)
+
+def verify_timestamp(timestamp: float, tolerance: int = 300) -> bool:
+    """
+    Verifies that the request timestamp is within the allowed tolerance window (default 5 minutes).
+    Prevents Replay Attacks where a valid signed message is captured and re-sent later.
+    """
+    try:
+        now = time.time()
+        # Check if timestamp is in the future (allow small drift) or too far in the past
+        if timestamp > now + 30: # 30 seconds future drift allowance
+            return False
+        
+        if timestamp < now - tolerance: # Too old
+            return False
+            
+        return True
+    except (TypeError, ValueError):
+        return False
 
 def generate_hmac_signature(secret: str, payload: Union[dict, str, bytes]) -> str:
     """
