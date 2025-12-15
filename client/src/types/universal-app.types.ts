@@ -9,7 +9,12 @@ export interface AppInput {
   options?: { label: string; value: string }[]; // For 'select' inputs
   
   // Fields for Auth & Dynamic inputs
-  provider?: string;    // e.g. 'linkedin' (For auth_bridge)
+  provider_config?: {
+      target_url: string;
+      cookie_name: string;
+      validation_url: string;
+  };
+
   dependency?: string;  // Key of the field this input waits for (For dynamic_select)
   data_source?: { endpoint: string; method: string }; // API to fetch options from
 }
@@ -21,7 +26,6 @@ export interface AppAction {
 }
 
 // --- OUTPUT BLOCK DEFINITIONS ---
-// Ensure 'list' is included here from our previous fix
 export type OutputType = 'text-block' | 'key-value' | 'markdown' | 'link' | 'list' | 'social-links' | 'status-card';
 
 export interface AppOutput {

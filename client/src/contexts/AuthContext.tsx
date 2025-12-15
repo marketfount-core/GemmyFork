@@ -1,20 +1,18 @@
 import { createContext, useContext, useState, useEffect } from 'react';
 import type { ReactNode } from 'react';
-import { saveItem, getItem, removeItem } from 'tauri-plugin-keychain';
-// Import from the specific generated folders
+import { invoke } from '@tauri-apps/api/core';
 import { OpenAPI } from '../api-client/core/OpenAPI';
 import { AuthService } from '../api-client/services/AuthService';
 import type { Token } from '../api-client/models/Token';
 import type { UserLogin } from '../api-client/models/UserLogin';
 
-// Tell the API client where our backend is
+// VERIFICATION LOG
+console.log("💥💥💥 AUTH CONTEXT LOADED - CAMELCASE FIX 💥💥💥");
+
 OpenAPI.BASE = import.meta.env.VITE_API_BASE_URL;
 
-// 1. Setup our secure store constants
-const KEYRING_SERVICE = 'MarketFount Dynamics';
-const REFRESH_TOKEN_ACCOUNT = 'refresh_token'; // This is our key
+const REFRESH_TOKEN_ACCOUNT = 'refresh_token';
 
-// 2. Define the shape of our context
 interface AuthContextType {
   accessToken: string | null;
   isAuthenticated: boolean;
@@ -25,49 +23,45 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-// 3. Create the Provider component
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [accessToken, setAccessToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  // 4. On app load, try to refresh the session
   useEffect(() => {
     const tryRefreshSession = async () => {
       try {
-        // Check the secure keyring for a refresh token
-        const storedRefreshToken = await getItem(
-          REFRESH_TOKEN_ACCOUNT
-        );
+        // FIX: Use 'getItem' (camelCase)
+        const storedRefreshToken = await invoke<string>('plugin:keychain|getItem', {
+            key: REFRESH_TOKEN_ACCOUNT
+        });
 
         if (!storedRefreshToken) {
           throw new Error('No refresh token found');
         }
 
-        // Use the refresh token to get a new access token
         const response: Token = await AuthService.refreshAccessTokenRefreshPost({
           refresh_token: storedRefreshToken,
         });
 
-        // SUCCESS!
-        // Store new access token in memory (React state)
         setAccessToken(response.access_token);
-        OpenAPI.TOKEN = response.access_token; // Set for all future API calls
+        OpenAPI.TOKEN = response.access_token; 
 
-        // Store new refresh token securely
-        await saveItem(
-          REFRESH_TOKEN_ACCOUNT,
-          response.refresh_token
-        );
+        // FIX: Use 'saveItem' (camelCase)
+        await invoke('plugin:keychain|saveItem', {
+            key: REFRESH_TOKEN_ACCOUNT,
+            password: response.refresh_token
+        });
+
       } catch (error) {
-        // Failure means the refresh token is invalid or expired.
-        console.error('Refresh failed:', error);
+        console.error('Refresh failed / No session:', error);
         setAccessToken(null);
-
         try {
-          // Attempt to clear any lingering invalid token
-          await removeItem(REFRESH_TOKEN_ACCOUNT);
+          // FIX: Use 'removeItem' (camelCase)
+          await invoke('plugin:keychain|removeItem', {
+            key: REFRESH_TOKEN_ACCOUNT
+          });
         } catch (deleteError) {
-          console.error('Failed to delete refresh token:', deleteError);
+          console.warn('Delete failed:', deleteError);
         }
       } finally {
         setIsLoading(false);
@@ -77,29 +71,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     tryRefreshSession();
   }, []);
 
-  // 5. Define the login function
   const login = async (credentials: UserLogin) => {
     const response: Token =
       await AuthService.loginForAccessTokenLoginPost(credentials);
 
-    // Store access token in memory
     setAccessToken(response.access_token);
     OpenAPI.TOKEN = response.access_token;
 
-    // Store refresh token securely in the OS keychain
-    await saveItem(
-      REFRESH_TOKEN_ACCOUNT,
-      response.refresh_token
-    );
+    // FIX: Use 'saveItem' (camelCase)
+    await invoke('plugin:keychain|saveItem', {
+        key: REFRESH_TOKEN_ACCOUNT,
+        password: response.refresh_token
+    });
   };
 
-  // 6. Define the logout function
   const logout = async () => {
     setAccessToken(null);
     OpenAPI.TOKEN = undefined;
 
-    // Remove the refresh token from the OS keychain
-    await removeItem(REFRESH_TOKEN_ACCOUNT);
+    // FIX: Use 'removeItem' (camelCase)
+    await invoke('plugin:keychain|removeItem', {
+        key: REFRESH_TOKEN_ACCOUNT
+    });
   };
 
   const value = {
@@ -113,7 +106,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
-// 7. Create a hook to easily use the context
 export const useAuth = () => {
   const context = useContext(AuthContext);
   if (context === undefined) {

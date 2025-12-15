@@ -1,12 +1,11 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Capability for the main window and auth window",
-  "windows": [
-    "main",
-    "auth-login"
-  ],
+  "description": "Default capabilities for the main window",
+  "windows": ["main", "auth-login"],
   "permissions": [
+    "core:path:allow-resolve-directory",
+    "core:path:allow-join",
     "core:path:default",
     "core:event:default",
     "core:event:allow-listen",
@@ -15,8 +14,34 @@
     "core:resources:default",
     "core:menu:default",
     "core:tray:default",
+
+    "store:allow-get",
+    "store:allow-set",
+    "store:allow-delete",
+    "store:allow-load",
+    "store:allow-save",
     "store:default",
+
+    "sql:allow-load",
+    "sql:allow-select",
+    "sql:allow-execute",
     "sql:default",
-    "fs:default"
+    
+    "fs:allow-write-text-file",
+    "fs:default",
+
+    "keychain:default",
+    "keychain:allow-get-item",
+    "keychain:allow-save-item",
+    "keychain:allow-remove-item",
+
+    {
+      "identifier": "fs:allow-mkdir",
+      "allow": ["$DOCUMENT/MarketFount"]
+    },
+    {
+      "identifier": "fs:scope",
+      "allow": ["$DOCUMENT/MarketFount/**"]
+    }
   ]
 }

@@ -4,14 +4,19 @@ import { WebviewWindow } from '@tauri-apps/api/webviewWindow';
 import { CheckCircle2, Key, Loader2, ExternalLink, XCircle } from 'lucide-react';
 import { invoke } from '@tauri-apps/api/core';
 
+// 1. UPDATE INTERFACE to accept the new configuration object
 interface AuthBridgeProps {
-  provider: string; // e.g., 'linkedin'
   label: string;
+  providerConfig: {
+      target_url: string;
+      cookie_name: string;
+      validation_url: string;
+  };
   onConnect: (token: string) => void;
   isConnected: boolean;
 }
 
-export function AuthBridge({ provider, label, onConnect, isConnected }: AuthBridgeProps) {
+export function AuthBridge({ label, providerConfig, onConnect, isConnected }: AuthBridgeProps) {
   const [isAuthenticating, setIsAuthenticating] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -20,27 +25,29 @@ export function AuthBridge({ provider, label, onConnect, isConnected }: AuthBrid
     setError(null);
 
     try {
-        // 1. Create the Login Window
-        // This opens a clean browser instance isolated to our app
+        // 2. DYNAMIC WINDOW CREATION
+        // We use the URL from the config (e.g., https://www.linkedin.com/feed/)
         const authWindow = new WebviewWindow('auth-login', {
-            url: 'https://www.linkedin.com/login',
-            title: 'Log in to LinkedIn',
+            url: providerConfig.target_url,
+            title: `Log in to ${label}`,
             width: 500,
             height: 700,
             alwaysOnTop: true,
             focus: true,
         });
 
-        // 2. Poll for the Cookie
-        // We check our own internal storage every 2 seconds
+        // 3. POLL FOR SPECIFIC COOKIE
         const checkInterval = setInterval(async () => {
             try {
-                // Call Rust: "Did you find a cookie in my internal storage yet?"
-                const cookie = await invoke<string>('extract_linkedin_cookie');
+                // Call Rust with our specific parameters
+                const cookie = await invoke<string>('extract_cookie', {
+                    targetUrl: providerConfig.target_url,
+                    cookieName: providerConfig.cookie_name
+                });
                 
                 if (cookie) {
                     clearInterval(checkInterval);
-                    await authWindow.close(); // Success! Close the window
+                    await authWindow.close();
                     onConnect(cookie);
                     setIsAuthenticating(false);
                 }
@@ -49,7 +56,7 @@ export function AuthBridge({ provider, label, onConnect, isConnected }: AuthBrid
             }
         }, 2000);
 
-        // 3. Handle Closure (User gave up)
+        // Handle Closure (User gave up)
         authWindow.once('tauri://close-requested', () => {
             clearInterval(checkInterval);
             setIsAuthenticating(false);

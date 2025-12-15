@@ -29,13 +29,17 @@ APP_MANIFEST: List[AppDefinition] = [
             "name": "Lead Profiler",
             "cost": 50,
             "inputs": [
-                # --- AUTH BRIDGE ---
+                # --- AUTH BRIDGE (GENERIC) ---
                 {
                     "key": "linkedin_cookie",
                     "type": "auth_bridge",
-                    "label": "LinkedIn Connection",
-                    "provider": "linkedin",
-                    "required": False # Optional for now
+                    "label": "Connect LinkedIn",
+                    "provider_config": {
+                        "target_url": "https://www.linkedin.com/feed/",
+                        "cookie_name": "li_at",
+                        "validation_url": "https://www.linkedin.com/voyager/api/me"
+                    },
+                    "required": False
                 },
                 { 
                     "key": "lead_full_name", 

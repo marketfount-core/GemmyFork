@@ -23,7 +23,7 @@ fn main() {
     .plugin(tauri_plugin_keychain::init())
     // --- REGISTER COMMAND ---
     .invoke_handler(tauri::generate_handler![
-        browser_auth::extract_linkedin_cookie
+        browser_auth::extract_cookie
     ])
     .run(tauri::generate_context!())
     .expect("error while running tauri application");

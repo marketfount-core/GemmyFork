@@ -39,8 +39,9 @@ export function UniversalForm({
             {/* Case A: Auth Bridge */}
             {input.type === 'auth_bridge' ? (
               <AuthBridge
-                provider={input.provider || 'generic'}
                 label={input.label}
+                // We pass the config object now
+                providerConfig={input.provider_config!} 
                 isConnected={!!values[input.key]}
                 onConnect={(token) => onChange(input.key, token)}
               />
