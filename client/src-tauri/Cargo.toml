@@ -22,6 +22,5 @@ tauri-plugin-log = "2.0.0"
 tauri-plugin-sql = { version = "2.0.0", features = ["sqlite"] } 
 tauri-plugin-fs = "2.0.0"
 tauri-plugin-store = "2.0.0"
-# Use Keychain, not Keyring (Keyring v2 doesn't exist publicly)
-tauri-plugin-keychain = "2.0.2" 
+keyring = "2.3"
 url = "2.5" # For the browser auth URL parsing

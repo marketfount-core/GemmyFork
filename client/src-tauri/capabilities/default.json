@@ -30,11 +30,6 @@
     "fs:allow-write-text-file",
     "fs:default",
 
-    "keychain:default",
-    "keychain:allow-get-item",
-    "keychain:allow-save-item",
-    "keychain:allow-remove-item",
-
     {
       "identifier": "fs:allow-mkdir",
       "allow": ["$DOCUMENT/MarketFount"]

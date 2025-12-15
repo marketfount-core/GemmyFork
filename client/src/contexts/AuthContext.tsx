@@ -6,9 +6,6 @@ import { AuthService } from '../api-client/services/AuthService';
 import type { Token } from '../api-client/models/Token';
 import type { UserLogin } from '../api-client/models/UserLogin';
 
-// VERIFICATION LOG
-console.log("💥💥💥 AUTH CONTEXT LOADED - CAMELCASE FIX 💥💥💥");
-
 OpenAPI.BASE = import.meta.env.VITE_API_BASE_URL;
 
 const REFRESH_TOKEN_ACCOUNT = 'refresh_token';
@@ -30,8 +27,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const tryRefreshSession = async () => {
       try {
-        // FIX: Use 'getItem' (camelCase)
-        const storedRefreshToken = await invoke<string>('plugin:keychain|getItem', {
+        // CALL CUSTOM RUST COMMAND
+        const storedRefreshToken = await invoke<string>('secure_get', {
             key: REFRESH_TOKEN_ACCOUNT
         });
 
@@ -46,20 +43,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setAccessToken(response.access_token);
         OpenAPI.TOKEN = response.access_token; 
 
-        // FIX: Use 'saveItem' (camelCase)
-        await invoke('plugin:keychain|saveItem', {
+        // SAVE NEW TOKEN
+        await invoke('secure_save', {
             key: REFRESH_TOKEN_ACCOUNT,
-            password: response.refresh_token
+            value: response.refresh_token
         });
 
       } catch (error) {
         console.error('Refresh failed / No session:', error);
         setAccessToken(null);
         try {
-          // FIX: Use 'removeItem' (camelCase)
-          await invoke('plugin:keychain|removeItem', {
-            key: REFRESH_TOKEN_ACCOUNT
-          });
+          await invoke('secure_delete', { key: REFRESH_TOKEN_ACCOUNT });
         } catch (deleteError) {
           console.warn('Delete failed:', deleteError);
         }
@@ -78,21 +72,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setAccessToken(response.access_token);
     OpenAPI.TOKEN = response.access_token;
 
-    // FIX: Use 'saveItem' (camelCase)
-    await invoke('plugin:keychain|saveItem', {
+    await invoke('secure_save', {
         key: REFRESH_TOKEN_ACCOUNT,
-        password: response.refresh_token
+        value: response.refresh_token
     });
   };
 
   const logout = async () => {
     setAccessToken(null);
     OpenAPI.TOKEN = undefined;
-
-    // FIX: Use 'removeItem' (camelCase)
-    await invoke('plugin:keychain|removeItem', {
-        key: REFRESH_TOKEN_ACCOUNT
-    });
+    await invoke('secure_delete', { key: REFRESH_TOKEN_ACCOUNT });
   };
 
   const value = {

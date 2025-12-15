@@ -153,7 +153,6 @@
             "$HOME/OneDrive/Documents/MarketFount Dynamics/**"
           ]
         },
-        "keychain:default",
         "store:default",
         "core:path:default",
         "sql:default",
